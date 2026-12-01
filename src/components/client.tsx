@@ -96,7 +96,7 @@ export function DatePicker({ date, today }: { date: string; today: string }) {
 const axis = { fontSize: 11, fill: "var(--muted)", fontWeight: 500 };
 const tooltipStyle = {
   contentStyle: {
-    background: "#0c3520",
+    background: "#004422",
     border: "1px solid rgba(140, 198, 63, 0.35)",
     borderRadius: 12,
     fontSize: 12,
@@ -104,7 +104,7 @@ const tooltipStyle = {
     boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.3)",
     padding: "8px 12px",
   },
-  labelStyle: { color: "#8cc63f", fontWeight: "bold", marginBottom: "4px" },
+  labelStyle: { color: "#8dc440", fontWeight: "bold", marginBottom: "4px" },
   itemStyle: { color: "#ffffff", fontSize: "11px", fontWeight: "bold" },
   cursor: { fill: "rgba(140, 198, 63, 0.08)" },
 };
@@ -124,7 +124,7 @@ function Legend({ series }: { series: { label: string; color: string }[] }) {
 }
 
 // Fixed categorical order with official Taman Safari brand colors
-const SERIES_COLORS = ["#0d542e", "#8cc63f", "#e9a23b", "#3b78b8"];
+const SERIES_COLORS = ["#0f542f", "#8dc440", "#faa61a", "#27519f"];
 
 export function HourlyBars({
   data,
@@ -190,8 +190,8 @@ export function OccupancyChart({
         <AreaChart data={data} margin={{ top: 12, right: 12, bottom: 0, left: -12 }}>
           <defs>
             <linearGradient id="safariGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#8cc63f" stopOpacity={0.4} />
-              <stop offset="95%" stopColor="#0d542e" stopOpacity={0.02} />
+              <stop offset="5%" stopColor="#8dc440" stopOpacity={0.4} />
+              <stop offset="95%" stopColor="#0f542f" stopOpacity={0.02} />
             </linearGradient>
           </defs>
           <CartesianGrid vertical={false} stroke="var(--grid)" strokeDasharray="3 3" />
@@ -200,25 +200,25 @@ export function OccupancyChart({
           <Tooltip {...tooltipStyle} cursor={{ stroke: "var(--axis)" }} labelFormatter={(t) => `${t} ${siteZoneLabel()} (5-min peak)`} />
           <ReferenceLine
             y={warning}
-            stroke="#e9a23b"
+            stroke="#faa61a"
             strokeDasharray="4 4"
-            label={{ value: `Warning ${warning}`, position: "insideTopLeft", fontSize: 11, fill: "#74470a", fontWeight: 700 }}
+            label={{ value: `Warning ${warning}`, position: "insideTopLeft", fontSize: 11, fill: "#694623", fontWeight: 700 }}
           />
           <ReferenceLine
             y={max}
-            stroke="#b42318"
+            stroke="#c62d22"
             strokeDasharray="4 4"
-            label={{ value: `Max Limit ${max}`, position: "insideTopLeft", fontSize: 11, fill: "#b42318", fontWeight: 700 }}
+            label={{ value: `Max Limit ${max}`, position: "insideTopLeft", fontSize: 11, fill: "#c62d22", fontWeight: 700 }}
           />
           <Area
             type="monotone"
             dataKey="occupancy"
             name="Dining Guests"
-            stroke="#0d542e"
+            stroke="#0f542f"
             strokeWidth={3}
             fill="url(#safariGradient)"
             dot={false}
-            activeDot={{ r: 5, stroke: "#ffffff", strokeWidth: 2, fill: "#8cc63f" }}
+            activeDot={{ r: 5, stroke: "#ffffff", strokeWidth: 2, fill: "#8dc440" }}
             isAnimationActive={false}
           />
         </AreaChart>

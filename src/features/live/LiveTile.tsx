@@ -19,7 +19,7 @@ export function liveHealth(status: CameraStatus | null | undefined): 'on' | 'lag
 }
 
 const CHIP = {
-  on: { label: 'Online', cls: 'bg-good-bg text-good', dot: 'bg-[#1e8e3e] camera-pulse' },
+  on: { label: 'Online', cls: 'bg-good-bg text-good', dot: 'bg-[#2e8b3e] camera-pulse' },
   lag: { label: 'Terjeda', cls: 'bg-warn-bg text-gold-ink', dot: 'bg-warn' },
   off: { label: 'Offline', cls: 'bg-off-bg text-[#4b5550]', dot: 'bg-off' },
 };
@@ -45,7 +45,7 @@ export function LiveTile({ camera, status, onClick, usecaseLabel }: LiveTileProp
       }}
       aria-label={`Buka ${camera.name}`}
       className={`group flex cursor-pointer flex-col overflow-hidden rounded-xl bg-surface transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(12,53,32,0.16)] focus-visible:ring-2 focus-visible:ring-lime focus-visible:outline-none ${
-        configError ? 'border-2 border-[#e5483d]' : health === 'off' ? 'border border-[#cfc9b8]' : 'border border-line'
+        configError ? 'border-2 border-[#d8463b]' : health === 'off' ? 'border border-[#cfe0d8]' : 'border border-line'
       }`}
     >
       {/* Video / still (16:9) */}

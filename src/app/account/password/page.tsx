@@ -104,7 +104,7 @@ export default function ChangePasswordPage() {
         <section aria-label="Profil" className="flex w-full flex-col gap-3.5 md:w-[340px] md:shrink-0">
           <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-[18px] shadow-[0_1px_2px_rgba(19,36,26,0.04)]">
             <div className="flex items-center gap-3">
-              <span className="grid size-12 shrink-0 place-items-center rounded-full bg-[#eaf3dc] font-extrabold text-forest">
+              <span className="grid size-12 shrink-0 place-items-center rounded-full bg-[#e9f4eb] font-extrabold text-forest">
                 {me ? initials(me.name) : '…'}
               </span>
               <span className="flex min-w-0 flex-col gap-0.5">
@@ -114,7 +114,7 @@ export default function ChangePasswordPage() {
             <dl className="flex flex-col gap-1.5 text-[13px]">
               <div className="flex items-center justify-between">
                 <dt className="text-muted">Peran</dt>
-                <dd className="rounded-full bg-[#e7efe9] px-2 py-0.5 text-[11px] font-extrabold text-forest">{me?.role ?? '—'}</dd>
+                <dd className="rounded-full bg-[#e9f4eb] px-2 py-0.5 text-[11px] font-extrabold text-forest">{me?.role ?? '—'}</dd>
               </div>
               <div className="flex items-center justify-between">
                 <dt className="text-muted">Sesi berakhir</dt>
@@ -127,7 +127,7 @@ export default function ChangePasswordPage() {
             type="button"
             onClick={handleLogout}
             disabled={logoutMutation.isPending}
-            className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#cfc9b8] bg-surface text-sm font-bold text-ink hover:bg-surface-2 disabled:opacity-50"
+            className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#cfe0d8] bg-surface text-sm font-bold text-ink hover:bg-surface-2 disabled:opacity-50"
           >
             <LogOut aria-hidden className="size-4" /> Keluar dari akun
           </button>
@@ -167,7 +167,7 @@ export default function ChangePasswordPage() {
                 required
                 autoComplete="current-password"
                 aria-invalid={wrongCurrent || undefined}
-                className={`${inputCls} ${wrongCurrent ? 'border-2 border-crit' : 'border border-[#cfc9b8]'}`}
+                className={`${inputCls} ${wrongCurrent ? 'border-2 border-crit' : 'border border-[#cfe0d8]'}`}
               />
             </label>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -180,7 +180,7 @@ export default function ChangePasswordPage() {
                   required
                   minLength={10}
                   autoComplete="new-password"
-                  className={`${inputCls} border border-[#cfc9b8]`}
+                  className={`${inputCls} border border-[#cfe0d8]`}
                 />
               </label>
               <label className="flex flex-col gap-1.5 text-[13px] font-bold">
@@ -192,7 +192,7 @@ export default function ChangePasswordPage() {
                   required
                   minLength={10}
                   autoComplete="new-password"
-                  className={`${inputCls} border border-[#cfc9b8]`}
+                  className={`${inputCls} border border-[#cfe0d8]`}
                 />
               </label>
             </div>

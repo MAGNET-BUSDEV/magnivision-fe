@@ -19,7 +19,7 @@ const LAYOUTS = [
 type LayoutId = (typeof LAYOUTS)[number]['id'];
 
 const DOT: Record<ReturnType<typeof liveHealth>, string> = {
-  on: 'bg-[#1e8e3e]',
+  on: 'bg-[#2e8b3e]',
   lag: 'bg-warn',
   off: 'bg-off',
 };
@@ -94,7 +94,7 @@ export function LivePage() {
       {/* Camera list */}
       <aside aria-label="Daftar kamera" className="flex shrink-0 flex-col border-line bg-surface max-lg:border-b lg:w-[288px] lg:border-r">
         <div className="flex flex-col gap-2.5 border-b border-line-soft p-4">
-          <div className="flex h-10 items-center gap-2 rounded-[10px] border border-[#cfc9b8] px-2.5 focus-within:border-forest focus-within:ring-2 focus-within:ring-lime/40">
+          <div className="flex h-10 items-center gap-2 rounded-[10px] border border-[#cfe0d8] px-2.5 focus-within:border-forest focus-within:ring-2 focus-within:ring-lime/40">
             <Search aria-hidden className="size-4 shrink-0 text-muted" />
             <input
               type="search"
@@ -109,7 +109,7 @@ export function LivePage() {
             value={selectedArea}
             onChange={(e) => setSelectedArea(e.target.value)}
             aria-label="Filter area"
-            className="h-10 cursor-pointer rounded-[10px] border border-[#cfc9b8] bg-surface px-2.5 text-[13px] font-semibold text-ink focus:border-forest focus:ring-2 focus:ring-lime/40 focus:outline-none"
+            className="h-10 cursor-pointer rounded-[10px] border border-[#cfe0d8] bg-surface px-2.5 text-[13px] font-semibold text-ink focus:border-forest focus:ring-2 focus:ring-lime/40 focus:outline-none"
           >
             <option value="ALL">Semua area ({cameras.length})</option>
             {areas.map((a) => (
@@ -142,7 +142,7 @@ export function LivePage() {
                     onClick={() => open(c.id)}
                     aria-current={on ? 'true' : undefined}
                     className={`flex cursor-pointer items-center gap-2.5 border-l-[3px] px-4 py-2 text-left transition-colors ${
-                      on ? 'border-lime bg-[#eaf3dc]' : 'border-transparent hover:bg-surface-2'
+                      on ? 'border-lime bg-[#e9f4eb]' : 'border-transparent hover:bg-surface-2'
                     }`}
                   >
                     <span aria-hidden className={`size-2 shrink-0 rounded-full ${DOT[liveHealth(s)]}`} />
@@ -166,7 +166,7 @@ export function LivePage() {
 
       {/* Tile wall */}
       <section ref={wallRef} aria-label="Tayangan kamera" className="flex min-w-0 flex-1 flex-col gap-4 bg-bg px-4 pt-5 pb-8 sm:px-6">
-        <div className="hero-band flex flex-wrap items-center justify-between gap-3 overflow-hidden rounded-[18px] px-6 py-[22px] text-white shadow-[0_14px_32px_rgba(12,53,32,0.18)]">
+        <div className="hero-band flex flex-wrap items-center justify-between gap-3 overflow-hidden rounded-[20px] px-5 pt-5 pb-8 text-white sm:rounded-[22px] sm:px-6 sm:pt-6 sm:pb-[34px]">
           <div className="flex flex-col gap-0.5">
             <h1 className="text-[28px] font-extrabold tracking-tight">Live kamera</h1>
             <span className="text-[13px] text-[#cfe3d4]">
@@ -194,7 +194,7 @@ export function LivePage() {
             <button
               type="button"
               onClick={goFullscreen}
-              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#cfc9b8] bg-surface px-3 text-[13px] font-bold text-ink hover:bg-surface-2"
+              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#cfe0d8] bg-surface px-3 text-[13px] font-bold text-ink hover:bg-surface-2"
             >
               <Maximize aria-hidden className="size-3.5" /> Layar penuh
             </button>

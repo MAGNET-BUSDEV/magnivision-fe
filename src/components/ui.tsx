@@ -24,15 +24,15 @@ export function PageHeader({
   children?: ReactNode;
 }) {
   return (
-    <header className="hero-band relative mb-5 overflow-hidden rounded-[18px] px-5 py-5 text-white shadow-[0_14px_32px_rgba(12,53,32,0.18)] sm:px-6 sm:py-[22px]">
+    <header className="hero-band relative mb-5 overflow-hidden rounded-[20px] px-5 pt-5 pb-8 text-white sm:rounded-[22px] sm:px-6 sm:pt-6 sm:pb-[34px]">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
           {tag && (
-            <div className="mb-2 inline-flex items-center rounded-full border border-lime/40 bg-lime/15 px-2.5 py-0.5 text-[11px] font-bold text-[#d9f0b8]">
+            <div className="mb-2 inline-flex items-center rounded-full border border-lime/40 bg-lime/15 px-2.5 py-0.5 text-[11px] font-bold text-[#e4efe7]">
               {tag}
             </div>
           )}
-          <h1 className="text-2xl font-extrabold tracking-tight sm:text-[28px] sm:leading-tight">{title}</h1>
+          <h1 className="text-2xl font-black tracking-tight sm:text-[30px] sm:leading-tight">{title}</h1>
           {subtitle && <p className="mt-1 max-w-3xl text-sm text-[#cfe3d4]">{subtitle}</p>}
         </div>
         {(children || date) && (
@@ -86,7 +86,7 @@ export function Tile({
   badge?: ReactNode;
 }) {
   return (
-    <div className="relative min-w-0 rounded-2xl border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(19,36,26,0.04)] sm:p-5">
+    <div className="relative min-w-0 rounded-[18px] border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(19,36,26,0.04)] sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <div className="text-[13px] font-semibold text-muted">{label}</div>
@@ -123,12 +123,12 @@ export function Card({
 }) {
   return (
     <section
-      className={`min-w-0 overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_1px_2px_rgba(19,36,26,0.04)] ${className}`}
+      className={`min-w-0 overflow-hidden rounded-[18px] border border-line bg-surface shadow-[0_1px_2px_rgba(19,36,26,0.04)] ${className}`}
     >
       {(title || actions) && (
         <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-4 pb-3 sm:px-[18px]">
           <div className="min-w-0">
-            {title && <h2 className="text-base font-extrabold tracking-tight text-ink">{title}</h2>}
+            {title && <h2 className="text-[17px] font-black tracking-tight text-ink">{title}</h2>}
             {subtitle && <p className="mt-0.5 text-[13px] text-muted">{subtitle}</p>}
           </div>
           {actions}
@@ -224,7 +224,7 @@ export function Table({
           {rows.map((r, i) => (
             <tr
               key={i}
-              className="transition-colors hover:bg-[#faf8f2]"
+              className="transition-colors hover:bg-[#f4f9f5]"
             >
               {r.map((c, j) => (
                 <td

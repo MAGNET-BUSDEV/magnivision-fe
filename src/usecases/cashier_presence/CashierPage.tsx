@@ -207,7 +207,7 @@ export function CashierPage({ date: picked }: { date?: string }) {
                   key={cam.id}
                   href={`/live?cam=${encodeURIComponent(cam.id)}`}
                   className={`flex flex-col gap-3 rounded-[14px] bg-surface p-4 transition-transform hover:-translate-y-0.5 ${
-                    offline ? "border border-[#cfc9b8]" : isManned ? "border border-line" : "border-2 border-[#e5483d]"
+                    offline ? "border border-[#cfe0d8]" : isManned ? "border border-line" : "border-2 border-[#d8463b]"
                   }`}
                 >
                   <span className="flex items-center justify-between gap-2">

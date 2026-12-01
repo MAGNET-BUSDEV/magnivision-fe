@@ -80,7 +80,7 @@ function LoginForm() {
           required
           autoFocus
           autoComplete="username"
-          className="h-12 rounded-[10px] border border-[#cfc9b8] bg-surface px-3.5 text-[15px] font-medium text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-lime/40"
+          className="h-12 rounded-[10px] border border-[#cfe0d8] bg-surface px-3.5 text-[15px] font-medium text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-lime/40"
         />
       </label>
 
@@ -93,7 +93,7 @@ function LoginForm() {
           onChange={(e) => setPassword(e.target.value)}
           required
           autoComplete="current-password"
-          className="h-12 rounded-[10px] border border-[#cfc9b8] bg-surface px-3.5 text-[15px] font-medium text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-lime/40"
+          className="h-12 rounded-[10px] border border-[#cfe0d8] bg-surface px-3.5 text-[15px] font-medium text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-lime/40"
         />
       </label>
 
@@ -134,7 +134,7 @@ export default function LoginPage() {
           <Image src="/logo_safari.svg" alt="Logo Taman Safari" width={42} height={42} className="size-[42px]" />
           <span className="flex flex-col">
             <span className="text-[19px] tracking-tight">
-              <span className="font-extrabold">Elang</span>
+              <span className="font-extrabold">Magni</span>
               <span className="font-medium">vision</span>
             </span>
             <span className="text-[13px] font-semibold text-[#cfe3d4]">Taman Safari Bogor</span>

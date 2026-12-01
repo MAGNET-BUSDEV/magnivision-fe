@@ -84,11 +84,11 @@ export function CamerasListPage() {
   }));
 
   const STATUS: Record<St, { t: string; dot: string; chip: string }> = {
-    on: { t: "Online", dot: "bg-[#1e8e3e]", chip: "bg-good-bg text-good" },
+    on: { t: "Online", dot: "bg-[#2e8b3e]", chip: "bg-good-bg text-good" },
     lag: { t: "Terjeda", dot: "bg-warn", chip: "bg-warn-bg text-gold-ink" },
     off: { t: "Offline", dot: "bg-off", chip: "bg-off-bg text-[#4b5550]" },
     rej: { t: "Config ditolak", dot: "bg-crit", chip: "bg-crit-bg text-crit-ink" },
-    dis: { t: "Nonaktif", dot: "bg-[#b8b2a2]", chip: "bg-surface-2 text-muted" },
+    dis: { t: "Nonaktif", dot: "bg-[#cfe0d8]", chip: "bg-surface-2 text-muted" },
   };
   const chips: { id: "ALL" | St; t: string; dot: string }[] = [
     { id: "ALL", t: "Semua", dot: "bg-ink" },
@@ -96,7 +96,7 @@ export function CamerasListPage() {
   ];
   const active = cameras.filter((c) => c.enabled).length;
   const selectCls =
-    "h-9 cursor-pointer rounded-[10px] border border-[#cfc9b8] bg-surface px-2.5 text-[13px] font-semibold text-ink focus:border-forest focus:ring-2 focus:ring-lime/40 focus:outline-none";
+    "h-9 cursor-pointer rounded-[10px] border border-[#cfe0d8] bg-surface px-2.5 text-[13px] font-semibold text-ink focus:border-forest focus:ring-2 focus:ring-lime/40 focus:outline-none";
 
   return (
     <RequireRole min="MANAGER">
@@ -136,7 +136,7 @@ export function CamerasListPage() {
                 aria-pressed={on}
                 onClick={() => setSelectedStatus(c.id)}
                 className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-full px-3 text-[13px] font-semibold ${
-                  on ? "border-[1.5px] border-lime bg-[#eaf3dc] text-forest" : "border border-[#cfc9b8] bg-surface text-ink hover:bg-surface-2"
+                  on ? "border-[1.5px] border-lime bg-[#e9f4eb] text-forest" : "border border-[#cfe0d8] bg-surface text-ink hover:bg-surface-2"
                 }`}
               >
                 <span aria-hidden className={`size-2 rounded-full ${c.dot}`} />
@@ -163,7 +163,7 @@ export function CamerasListPage() {
               </option>
             ))}
           </select>
-          <div className="flex h-9 items-center gap-2 rounded-[10px] border border-[#cfc9b8] bg-surface px-2.5 focus-within:border-forest focus-within:ring-2 focus-within:ring-lime/40">
+          <div className="flex h-9 items-center gap-2 rounded-[10px] border border-[#cfe0d8] bg-surface px-2.5 focus-within:border-forest focus-within:ring-2 focus-within:ring-lime/40">
             <Search aria-hidden className="size-4 text-muted" />
             <input
               type="search"
@@ -178,9 +178,10 @@ export function CamerasListPage() {
       </div>
 
       <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_1px_2px_rgba(19,36,26,0.04)]">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] text-left text-sm">
-            <thead>
+        <div className="md:overflow-x-auto">
+          {/* Phones: each row becomes a card (CSS only, same markup) */}
+          <table className="w-full text-left text-sm max-md:block md:min-w-[820px]">
+            <thead className="max-md:hidden">
               <tr className="border-b border-line bg-surface-2 text-xs font-bold text-muted">
                 <th className="px-4 py-2.5">Kamera</th>
                 <th className="px-4 py-2.5">Use case</th>
@@ -189,11 +190,11 @@ export function CamerasListPage() {
                 <th className="px-4 py-2.5 text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="max-md:block">
               {groups.map((g) => (
                 <Fragment key={g.area}>
-                  <tr>
-                    <td colSpan={5} className="border-t border-line bg-bg px-4 py-2 text-[11px] font-bold tracking-[0.08em] text-muted uppercase">
+                  <tr className="max-md:block">
+                    <td colSpan={5} className="border-t border-line bg-bg max-md:block px-4 py-2 text-[11px] font-bold tracking-[0.08em] text-muted uppercase">
                       {g.area} · {g.cams.length} kamera
                     </td>
                   </tr>
@@ -211,8 +212,8 @@ export function CamerasListPage() {
                             ? { t: `Diterapkan · v${activeVer}`, cls: "bg-good-bg text-good" }
                             : { t: `Menunggu engine · v${appliedVer} → v${activeVer}`, cls: "bg-info-bg text-info" };
                     return (
-                      <tr key={cam.id} className={`border-t border-line-soft ${cam.enabled ? "" : "opacity-65"}`}>
-                        <td className="px-4 py-3">
+                      <tr key={cam.id} className={`border-t border-line-soft max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-2 max-md:py-3 ${cam.enabled ? "" : "opacity-65"}`}>
+                        <td className="px-4 py-3 max-md:col-span-2 max-md:py-0">
                           <Link href={`/config/cameras/${cam.id}/zones`} className="flex flex-col hover:underline">
                             <span className="flex items-center gap-2">
                               <span className="font-bold text-ink">{cam.name}</span>
@@ -223,31 +224,31 @@ export function CamerasListPage() {
                             <span className="font-mono text-xs text-muted">{cam.id}</span>
                           </Link>
                         </td>
-                        <td className="px-4 py-3 text-ink-2">{usecasesMap.get(cam.useCase) ?? cam.useCase}</td>
-                        <td className="px-4 py-3">
-                          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS[st].chip}`}>
+                        <td className="px-4 py-3 text-ink-2 max-md:col-span-2 max-md:py-0 max-md:text-[13px]">{usecasesMap.get(cam.useCase) ?? cam.useCase}</td>
+                        <td className="px-4 py-3 max-md:py-0">
+                          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap ${STATUS[st].chip}`}>
                             <span aria-hidden className={`size-1.5 rounded-full ${STATUS[st].dot}`} />
                             {STATUS[st].t}
                             {status && typeof status.fps === "number" ? ` · ${status.fps.toFixed(1)} fps` : ""}
                           </span>
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3 max-md:py-0">
                           <span title={status?.configError ?? undefined} className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${cfg.cls}`}>
                             {cfg.t}
                           </span>
                           {status?.configError && <p className="mt-1 max-w-[280px] truncate text-xs text-crit">{status.configError}</p>}
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center justify-end gap-1.5">
+                        <td className="px-4 py-3 max-md:col-span-2 max-md:py-0">
+                          <div className="flex items-center justify-end gap-1.5 max-md:justify-start">
                             <Link
                               href={`/config/cameras/${cam.id}/zones`}
-                              className="inline-flex h-8 items-center gap-1 rounded-[9px] bg-forest px-2.5 text-xs font-bold text-white hover:bg-accent-hover"
+                              className="inline-flex h-9 items-center gap-1 rounded-full bg-forest px-3 text-xs font-bold text-white hover:bg-accent-hover"
                             >
                               <Sliders aria-hidden className="size-3.5" /> Zona
                             </Link>
                             <Link
                               href={`/config/cameras/${cam.id}`}
-                              className="inline-flex h-8 items-center gap-1 rounded-[9px] border border-[#cfc9b8] px-2.5 text-xs font-bold text-ink hover:bg-surface-2"
+                              className="inline-flex h-9 items-center gap-1 rounded-full border border-[#cfe0d8] px-3 text-xs font-bold text-ink hover:bg-surface-2"
                             >
                               <Edit3 aria-hidden className="size-3.5" /> Pengaturan
                             </Link>
@@ -260,7 +261,7 @@ export function CamerasListPage() {
                                   setDeletingCamera({ id: cam.id, name: cam.name });
                                   setDeleteError(null);
                                 }}
-                                className="grid size-8 cursor-pointer place-items-center rounded-[9px] text-muted transition hover:bg-crit-bg hover:text-crit"
+                                className="grid size-9 cursor-pointer place-items-center rounded-full text-muted transition hover:bg-crit-bg hover:text-crit"
                               >
                                 <Trash2 aria-hidden className="size-3.5" />
                               </button>

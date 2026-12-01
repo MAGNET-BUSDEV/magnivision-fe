@@ -25,7 +25,7 @@ export interface CameraViewProps {
 }
 
 const HEALTH = {
-  on: { label: 'Online', cls: 'text-good', dot: 'bg-[#1e8e3e] camera-pulse' },
+  on: { label: 'Online', cls: 'text-good', dot: 'bg-[#2e8b3e] camera-pulse' },
   lag: { label: 'Terjeda', cls: 'text-gold-ink', dot: 'bg-warn' },
   off: { label: 'Offline', cls: 'text-[#4b5550]', dot: 'bg-off' },
 };
@@ -67,7 +67,7 @@ export function CameraView({ camera, status, onClose, onPrev, onNext, usecaseLab
   const liveEntries = Object.entries(status?.live ?? {}).filter(([, v]) => v !== null && typeof v !== 'object');
 
   const iconBtn =
-    'grid size-10 cursor-pointer place-items-center rounded-[10px] border border-[#cfc9b8] bg-surface text-ink hover:bg-surface-2 disabled:cursor-default disabled:opacity-40';
+    'grid size-10 cursor-pointer place-items-center rounded-[10px] border border-[#cfe0d8] bg-surface text-ink hover:bg-surface-2 disabled:cursor-default disabled:opacity-40';
 
   return (
     <div className="flex flex-col gap-4 px-4 pt-5 pb-8 sm:px-6">
@@ -107,7 +107,7 @@ export function CameraView({ camera, status, onClose, onPrev, onNext, usecaseLab
               aria-pressed={isDebug}
               onClick={() => setIsDebug(!isDebug)}
               className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[10px] border px-3 text-[13px] font-bold ${
-                isDebug ? 'border-forest bg-forest text-white' : 'border-[#cfc9b8] bg-surface text-ink hover:bg-surface-2'
+                isDebug ? 'border-forest bg-forest text-white' : 'border-[#cfe0d8] bg-surface text-ink hover:bg-surface-2'
               }`}
             >
               <Bug aria-hidden className="size-3.5" /> Debug frame

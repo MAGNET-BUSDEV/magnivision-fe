@@ -1,53 +1,53 @@
 @import "tailwindcss";
 
-/* `dark:` utilities only apply under data-theme="dark". The app ships one light theme (Elangvision redesign),
+/* `dark:` utilities only apply under data-theme="dark". The app ships one light theme (Magnivision redesign),
    so an OS-level dark preference no longer half-applies dark styles on top of light tokens. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* Elangvision · Taman Safari theme (light only)
-   Kanopi #0C3520 (sidebar, hero) · Forest #0D542E (primary action) · Lime #8CC63F (active/accent)
-   Matahari #E9A23B (warning) · Gading #F5F3EC (page background) */
+/* Magnivision · Taman Safari theme (light only), taken from tamansafari.com
+   Hijau tua #004422 (sidebar, headings) · Hijau #0F542F (primary action) · Lime #8DC440 (active/accent)
+   Mint #E9F4EB · Sage #CFE0D8 · Krem #FFF4D8 · Oranye #FAA61A (warning) · Biru #27519F (info) */
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #f5f3ec;
+  --bg: #f4f9f5;
   --surface: #ffffff;
-  --surface-2: #efece2;
-  --surface-3: #e3ded0;
-  --ink: #13241a;
-  --ink-2: #3c5044;
-  --muted: #5c6c61;
-  --line: #e3ded0;
-  --line-soft: #f1eee6;
-  --grid: #eeeae0;
-  --axis: #cfc9b8;
-  --accent: #0d542e;
-  --accent-hover: #0a4425;
-  --lime: #8cc63f;
-  --lime-2: #a3d45e;
-  --lime-soft: rgba(140, 198, 63, 0.16);
-  --forest: #0d542e;
-  --forest-dark: #0c3520;
-  --side: #0c3520;
+  --surface-2: #e9f4eb;
+  --surface-3: #cfe0d8;
+  --ink: #004422;
+  --ink-2: #33473b;
+  --muted: #55695d;
+  --line: #cfe0d8;
+  --line-soft: #e9f4eb;
+  --grid: #e9f4eb;
+  --axis: #cfe0d8;
+  --accent: #0f542f;
+  --accent-hover: #004422;
+  --lime: #8dc440;
+  --lime-2: #9bd052;
+  --lime-soft: rgba(141, 196, 64, 0.18);
+  --forest: #0f542f;
+  --forest-dark: #004422;
+  --side: #004422;
   --side-ink: #ffffff;
-  --side-ink-2: #c9ddcf;
-  --gold: #e9a23b;
-  --gold-ink: #74470a;
-  --s1: #0d542e;
-  --s2: #8cc63f;
-  --s3: #e9a23b;
-  --s4: #3b78b8;
-  --good: #1d6a36;
-  --good-bg: #e3f3e8;
-  --warn: #e9a23b;
-  --warn-bg: #fcefd4;
-  --crit: #b42318;
-  --crit-bg: #fdecea;
-  --crit-ink: #9a1c12;
-  --info: #154a7e;
-  --info-bg: #e5eff9;
-  --off: #6b776f;
-  --off-bg: #eceeec;
+  --side-ink-2: #b9d3c2;
+  --gold: #faa61a;
+  --gold-ink: #694623;
+  --s1: #0f542f;
+  --s2: #8dc440;
+  --s3: #faa61a;
+  --s4: #27519f;
+  --good: #2e8b3e;
+  --good-bg: #e9f4eb;
+  --warn: #faa61a;
+  --warn-bg: #fff4d8;
+  --crit: #c62d22;
+  --crit-bg: #fdebe9;
+  --crit-ink: #8f1f17;
+  --info: #27519f;
+  --info-bg: #e8eef8;
+  --off: #7a857f;
+  --off-bg: #edf0ee;
 }
 
 @theme inline {
@@ -86,7 +86,7 @@
   --color-info-bg: var(--info-bg);
   --color-off: var(--off);
   --color-off-bg: var(--off-bg);
-  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
@@ -95,26 +95,28 @@
   background: repeating-linear-gradient(118deg, var(--lime) 0 16px, var(--lime-2) 16px 28px);
 }
 
-/* Page hero band: the same photo + canopy gradient as the Ringkasan mockup */
+/* Page hero band: brand green with a faint zebra stripe and a grass edge, as on tamansafari.com */
 .hero-band {
-  background-color: var(--forest-dark);
+  background-color: var(--forest);
   background-image:
-    linear-gradient(100deg, #0c3520 0%, rgba(12, 53, 32, 0.94) 42%, rgba(13, 84, 46, 0.6) 100%),
-    url("/taman_safari_hero.jpg");
-  background-size: cover;
-  background-position: center 55%;
+    url("/grass.svg"),
+    repeating-linear-gradient(118deg, rgba(255, 255, 255, 0.04) 0 12px, transparent 12px 30px, rgba(255, 255, 255, 0.03) 30px 38px, transparent 38px 64px),
+    linear-gradient(100deg, #004422 0%, #0f542f 70%, #2c6a2e 100%);
+  background-repeat: repeat-x, repeat, no-repeat;
+  background-position: left bottom, 0 0, 0 0;
+  background-size: auto 22px, auto, auto;
 }
 
 /* Safari pulse for active cameras */
 @keyframes safariPulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(140, 198, 63, 0.7);
+    box-shadow: 0 0 0 0 rgba(141, 196, 64, 0.7);
   }
   70% {
-    box-shadow: 0 0 0 7px rgba(140, 198, 63, 0);
+    box-shadow: 0 0 0 7px rgba(141, 196, 64, 0);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(140, 198, 63, 0);
+    box-shadow: 0 0 0 0 rgba(141, 196, 64, 0);
   }
 }
 

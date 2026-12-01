@@ -105,7 +105,7 @@ export function IntervalsExplorerPage({ date: picked }: { date?: string } = {}) 
           <select
             value={selectedKind}
             onChange={(e) => setSelectedKind(e.target.value)}
-            className="w-full rounded-[10px] border border-[#cfc9b8] bg-surface py-2.5 px-4 text-[13px] font-medium text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-lime/40"
+            className="w-full rounded-[10px] border border-[#cfe0d8] bg-surface py-2.5 px-4 text-[13px] font-medium text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-lime/40"
           >
             {availableKinds.map((k) => (
               <option key={k.kind} value={k.kind}>
@@ -122,7 +122,7 @@ export function IntervalsExplorerPage({ date: picked }: { date?: string } = {}) 
           <select
             value={selectedCamera}
             onChange={(e) => setSelectedCamera(e.target.value)}
-            className="w-full rounded-[10px] border border-[#cfc9b8] bg-surface py-2.5 px-4 text-[13px] font-medium text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-lime/40"
+            className="w-full rounded-[10px] border border-[#cfe0d8] bg-surface py-2.5 px-4 text-[13px] font-medium text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-lime/40"
           >
             <option value="ALL">Semua Kamera CCTV</option>
             {cameras.map((c) => (

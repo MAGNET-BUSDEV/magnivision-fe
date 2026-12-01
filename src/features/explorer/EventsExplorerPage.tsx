@@ -133,7 +133,7 @@ export function EventsExplorerPage({ date: picked }: { date?: string } = {}) {
   const selectCls =
     "h-9 w-auto max-w-full cursor-pointer appearance-none rounded-full border px-3.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-lime/40";
   const pill = (on: boolean) =>
-    on ? `${selectCls} border-transparent bg-[#eaf3dc] text-forest` : `${selectCls} border-dashed border-[#cfc9b8] bg-surface text-ink-2`;
+    on ? `${selectCls} border-transparent bg-[#e9f4eb] text-forest` : `${selectCls} border-dashed border-[#cfe0d8] bg-surface text-ink-2`;
 
   const onListKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!selected) return;
@@ -165,7 +165,7 @@ export function EventsExplorerPage({ date: picked }: { date?: string } = {}) {
                 aria-pressed={on}
                 onClick={() => resetTo(q.uc, q.sev)}
                 className={`flex min-h-[38px] cursor-pointer items-center rounded-[9px] px-2.5 text-left text-sm transition-colors ${
-                  on ? "bg-[#eaf3dc] font-bold text-forest" : "font-medium text-ink hover:bg-surface-2"
+                  on ? "bg-[#e9f4eb] font-bold text-forest" : "font-medium text-ink hover:bg-surface-2"
                 }`}
               >
                 {q.t}
@@ -271,7 +271,7 @@ export function EventsExplorerPage({ date: picked }: { date?: string } = {}) {
                     tabIndex={on ? 0 : -1}
                     onClick={() => setSelectedId(e.id)}
                     className={`flex cursor-pointer items-center gap-3 border-t border-line-soft px-3.5 py-[11px] first:border-t-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lime ${
-                      on ? "bg-[#eaf3dc]" : "hover:bg-surface-2/60"
+                      on ? "bg-[#e9f4eb]" : "hover:bg-surface-2/60"
                     }`}
                   >
                     <span aria-hidden className={`h-8 w-1 shrink-0 rounded-sm ${SEV_BAR[sev] ?? "bg-off"}`} />
@@ -294,7 +294,7 @@ export function EventsExplorerPage({ date: picked }: { date?: string } = {}) {
                 type="button"
                 disabled={eventsQuery.isFetching}
                 onClick={handleLoadMore}
-                className="inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-[10px] border border-[#cfc9b8] bg-surface px-3.5 text-[13px] font-bold text-forest hover:bg-surface-2 disabled:opacity-50"
+                className="inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-[10px] border border-[#cfe0d8] bg-surface px-3.5 text-[13px] font-bold text-forest hover:bg-surface-2 disabled:opacity-50"
               >
                 <RefreshCw aria-hidden className={`size-3.5 ${eventsQuery.isFetching ? "animate-spin" : ""}`} />
                 {eventsQuery.isFetching ? "Memuat…" : "Muat 100 berikutnya"}
@@ -319,7 +319,7 @@ export function EventsExplorerPage({ date: picked }: { date?: string } = {}) {
   );
 }
 
-const SEV_BAR: Record<string, string> = { info: "bg-[#1d5fa0]", warning: "bg-warn", critical: "bg-crit" };
+const SEV_BAR: Record<string, string> = { info: "bg-[#27519f]", warning: "bg-warn", critical: "bg-crit" };
 
 function EventDetail({ event: e, usecaseLabel, date }: { event: EventRowDto; usecaseLabel?: string; date: string }) {
   const [imgFailed, setImgFailed] = useState(false);

@@ -24,7 +24,7 @@ function statusText(s: CameraStatus | null | undefined) {
   if (!s) return { label: "Offline", dot: "bg-off", ink: "text-[#4b5550]", warn: true };
   const fps = typeof s.fps === "number" ? ` · ${s.fps.toFixed(1)} fps` : "";
   if (s.state !== "RUNNING") return { label: `Terjeda${fps}`, dot: "bg-warn", ink: "text-gold-ink", warn: true };
-  return { label: `Online${fps}`, dot: "bg-[#1e8e3e]", ink: "text-good", warn: false };
+  return { label: `Online${fps}`, dot: "bg-[#2e8b3e]", ink: "text-good", warn: false };
 }
 
 // The area's cameras as cards (live state from the status stream). `detail` adds a use-case line per camera.
@@ -54,7 +54,7 @@ export function AreaNow({
             key={c.id}
             href={`/live?cam=${encodeURIComponent(c.id)}`}
             className={`flex items-center gap-3 rounded-[14px] bg-surface p-3.5 transition-transform hover:-translate-y-0.5 ${
-              st.warn ? "border border-[#f0d49a]" : "border border-line"
+              st.warn ? "border border-[#f5dca0]" : "border border-line"
             }`}
           >
             <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-[10px] bg-surface-2 text-forest">

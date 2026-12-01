@@ -148,7 +148,7 @@ export function MetricsExplorerPage() {
           <select
             value={activeMetric?.name ?? ""}
             onChange={(e) => setSelectedMetricName(e.target.value)}
-            className="w-full rounded-[10px] border border-[#cfc9b8] bg-surface py-2.5 px-3 text-[13px] font-medium text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-lime/40"
+            className="w-full rounded-[10px] border border-[#cfe0d8] bg-surface py-2.5 px-3 text-[13px] font-medium text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-lime/40"
           >
             {allMetrics.map((m) => (
               <option key={m.name} value={m.name}>
@@ -166,7 +166,7 @@ export function MetricsExplorerPage() {
           <select
             value={selectedCamera}
             onChange={(e) => setSelectedCamera(e.target.value)}
-            className="w-full rounded-[10px] border border-[#cfc9b8] bg-surface py-2.5 px-3 text-[13px] font-medium text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-lime/40"
+            className="w-full rounded-[10px] border border-[#cfe0d8] bg-surface py-2.5 px-3 text-[13px] font-medium text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-lime/40"
           >
             <option value="ALL">Semua Kamera Relevan</option>
             {cameras.map((c) => (
@@ -185,7 +185,7 @@ export function MetricsExplorerPage() {
           <select
             value={selectedBucket}
             onChange={(e) => setSelectedBucket(e.target.value as Bucket)}
-            className="w-full rounded-[10px] border border-[#cfc9b8] bg-surface py-2.5 px-3 text-[13px] font-medium text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-lime/40"
+            className="w-full rounded-[10px] border border-[#cfe0d8] bg-surface py-2.5 px-3 text-[13px] font-medium text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-lime/40"
           >
             <option value="5m">5 Menit (5m)</option>
             <option value="15m">15 Menit (15m)</option>
@@ -203,7 +203,7 @@ export function MetricsExplorerPage() {
             <select
               value={aggMode}
               onChange={(e) => setAggMode(e.target.value as "avg" | "max" | "min" | "above")}
-              className="w-full rounded-[10px] border border-[#cfc9b8] bg-surface py-2.5 px-3 text-[13px] font-medium text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-lime/40"
+              className="w-full rounded-[10px] border border-[#cfe0d8] bg-surface py-2.5 px-3 text-[13px] font-medium text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-lime/40"
             >
               <option value="max">Maksimum (max)</option>
               <option value="avg">Rata-Rata (avg)</option>
@@ -216,7 +216,7 @@ export function MetricsExplorerPage() {
                 value={aboveThreshold}
                 onChange={(e) => setAboveThreshold(Number(e.target.value))}
                 placeholder="Ambang"
-                className="w-20 rounded-[10px] border border-[#cfc9b8] bg-surface px-2 text-[13px] font-medium text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-lime/40"
+                className="w-20 rounded-[10px] border border-[#cfe0d8] bg-surface px-2 text-[13px] font-medium text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-lime/40"
               />
             )}
           </div>
@@ -258,8 +258,8 @@ export function MetricsExplorerPage() {
                 <AreaChart data={chartData} margin={{ top: 10, right: 10, bottom: 0, left: -10 }}>
                   <defs>
                     <linearGradient id="metricGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#82bb3a" stopOpacity={0.4} />
-                      <stop offset="95%" stopColor="#0d542e" stopOpacity={0.02} />
+                      <stop offset="5%" stopColor="#8dc440" stopOpacity={0.4} />
+                      <stop offset="95%" stopColor="#0f542f" stopOpacity={0.02} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid vertical={false} stroke="var(--grid)" strokeDasharray="3 3" />
@@ -267,19 +267,19 @@ export function MetricsExplorerPage() {
                   <YAxis tick={{ fontSize: 11, fill: "var(--muted)" }} allowDecimals={false} />
                   <Tooltip
                     contentStyle={{
-                      background: "#0d542e",
+                      background: "#0f542f",
                       border: "1px solid rgba(130, 187, 58, 0.4)",
                       borderRadius: 14,
                       fontSize: 12,
                       color: "#ffffff",
                     }}
-                    labelStyle={{ color: "#82bb3a", fontWeight: "bold" }}
+                    labelStyle={{ color: "#8dc440", fontWeight: "bold" }}
                     formatter={(v) => [`${v} ${activeMetric?.unit ?? ""}`, activeMetric?.label ?? "Nilai"]}
                   />
                   <Area
                     type="monotone"
                     dataKey="value"
-                    stroke="#0d542e"
+                    stroke="#0f542f"
                     strokeWidth={2.5}
                     fill="url(#metricGrad)"
                   />

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { Geist_Mono, Nunito } from "next/font/google";
 import { CommandCenterShell } from "@/components/CommandCenterShell";
 import { Providers } from "@/app/providers";
 import { AuthProvider } from "@/auth/AuthProvider";
@@ -8,9 +8,9 @@ import { LiveProvider } from "@/live/LiveProvider";
 import { AuditNoticeToaster } from "@/features/system-log/AuditNoticeToaster";
 import "./globals.css";
 
-// Plus Jakarta Sans: the Elangvision redesign typeface (UI text); Geist Mono for IDs, times and figures.
-const jakarta = Plus_Jakarta_Sans({
-  variable: "--font-jakarta",
+// Nunito: the closest open font to Mikado, the typeface of tamansafari.com (UI text); Geist Mono for IDs, times and figures.
+const nunito = Nunito({
+  variable: "--font-nunito",
   subsets: ["latin"],
 });
 
@@ -20,7 +20,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Elangvision · Taman Safari Bogor",
+  title: "Magnivision · Taman Safari Bogor",
   description: "Sistem pemantauan kamera AI internal Taman Safari Bogor",
   icons: {
     icon: "/logo_safari.svg",
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="id" data-theme="light" className={`${jakarta.variable} ${geistMono.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang="id" data-theme="light" className={`${nunito.variable} ${geistMono.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="min-h-full bg-bg font-sans text-ink selection:bg-lime selection:text-forest">
         <Providers>
           <AuthProvider>

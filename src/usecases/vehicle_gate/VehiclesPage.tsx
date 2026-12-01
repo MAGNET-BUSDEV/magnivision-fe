@@ -240,7 +240,7 @@ export function VehiclesPage({ date: picked }: { date?: string }) {
 
       <AreaSection title="Riwayat">
       <div className="grid items-start gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+        <div className="min-w-0 lg:col-span-2">
           {/* Stream Crossing Log Table with Filters */}
           <Card
             title="Log lintasan"
@@ -255,7 +255,7 @@ export function VehiclesPage({ date: picked }: { date?: string }) {
                   aria-label="Arah"
                   value={filterDirection}
                   onChange={(e) => setFilterDirection(e.target.value)}
-                  className="h-9 rounded-[10px] border border-[#cfc9b8] bg-surface px-2.5 text-[13px] font-semibold text-ink focus:border-forest focus:ring-2 focus:ring-lime/40 focus:outline-none"
+                  className="h-9 rounded-[10px] border border-[#cfe0d8] bg-surface px-2.5 text-[13px] font-semibold text-ink focus:border-forest focus:ring-2 focus:ring-lime/40 focus:outline-none"
                 >
                   <option value="ALL">Semua arah</option>
                   <option value="ENTRY">Masuk</option>
@@ -266,7 +266,7 @@ export function VehiclesPage({ date: picked }: { date?: string }) {
                   aria-label="Jenis"
                   value={filterVehicleType}
                   onChange={(e) => setFilterVehicleType(e.target.value)}
-                  className="h-9 rounded-[10px] border border-[#cfc9b8] bg-surface px-2.5 text-[13px] font-semibold text-ink focus:border-forest focus:ring-2 focus:ring-lime/40 focus:outline-none"
+                  className="h-9 rounded-[10px] border border-[#cfe0d8] bg-surface px-2.5 text-[13px] font-semibold text-ink focus:border-forest focus:ring-2 focus:ring-lime/40 focus:outline-none"
                 >
                   <option value="ALL">Semua jenis</option>
                   <option value="car">Mobil</option>
