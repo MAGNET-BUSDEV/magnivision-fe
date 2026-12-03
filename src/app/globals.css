@@ -4,50 +4,59 @@
    so an OS-level dark preference no longer half-applies dark styles on top of light tokens. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* Magnivision · Taman Safari theme (light only), taken from tamansafari.com
-   Hijau tua #004422 (sidebar, headings) · Hijau #0F542F (primary action) · Lime #8DC440 (active/accent)
-   Mint #E9F4EB · Sage #CFE0D8 · Krem #FFF4D8 · Oranye #FAA61A (warning) · Biru #27519F (info) */
+/* Magnivision theme v5 (light only): violet primary on a cool mist background, glass surfaces.
+   Violet 600 #6e56cf (primary) · 700 #5b45b8 (hover) · 100 #eeeafd (soft) · Ink #1b1a2e
+   Status: online #1f9254 · warning #f5a524 · critical #d92d20 · info #2563eb · offline #8e95a2 */
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #f4f9f5;
+  --bg: #eef0f7;
   --surface: #ffffff;
-  --surface-2: #e9f4eb;
-  --surface-3: #cfe0d8;
-  --ink: #004422;
-  --ink-2: #33473b;
-  --muted: #55695d;
-  --line: #cfe0d8;
-  --line-soft: #e9f4eb;
-  --grid: #e9f4eb;
-  --axis: #cfe0d8;
-  --accent: #0f542f;
-  --accent-hover: #004422;
-  --lime: #8dc440;
-  --lime-2: #9bd052;
-  --lime-soft: rgba(141, 196, 64, 0.18);
-  --forest: #0f542f;
-  --forest-dark: #004422;
-  --side: #004422;
-  --side-ink: #ffffff;
-  --side-ink-2: #b9d3c2;
-  --gold: #faa61a;
-  --gold-ink: #694623;
-  --s1: #0f542f;
-  --s2: #8dc440;
-  --s3: #faa61a;
-  --s4: #27519f;
-  --good: #2e8b3e;
-  --good-bg: #e9f4eb;
-  --warn: #faa61a;
-  --warn-bg: #fff4d8;
-  --crit: #c62d22;
-  --crit-bg: #fdebe9;
+  --surface-2: #f3f4f9;
+  --surface-3: #e1e3ee;
+  --glass: rgba(255, 255, 255, 0.72);
+  --glass-strong: rgba(255, 255, 255, 0.82);
+  --glass-line: rgba(255, 255, 255, 0.78);
+  --ink: #1b1a2e;
+  --ink-2: #3b3d52;
+  --muted: #5e6275;
+  --line: #e1e3ee;
+  --line-soft: #eef0f7;
+  --grid: #eef0f7;
+  --axis: #e1e3ee;
+  --accent: #6e56cf;
+  --accent-hover: #5b45b8;
+  --lime: #c3b5f5;
+  --lime-2: #9b8af0;
+  --lime-soft: #eeeafd;
+  --forest: #6e56cf;
+  --forest-dark: #1b1a2e;
+  --violet-50: #f6f4fe;
+  --violet-100: #eeeafd;
+  --violet-200: #ddd5fb;
+  --violet-700: #5b45b8;
+  --violet-800: #4a3896;
+  --side: rgba(255, 255, 255, 0.62);
+  --side-ink: #1b1a2e;
+  --side-ink-2: #5e6275;
+  --gold: #f5a524;
+  --gold-ink: #7a4a00;
+  --s1: #6e56cf;
+  --s2: #9b8af0;
+  --s3: #f5a524;
+  --s4: #2563eb;
+  --good: #1f9254;
+  --good-bg: #e6f4ec;
+  --good-ink: #16683f;
+  --warn: #f5a524;
+  --warn-bg: #fff3d6;
+  --crit: #d92d20;
+  --crit-bg: #fdecea;
   --crit-ink: #8f1f17;
-  --info: #27519f;
-  --info-bg: #e8eef8;
-  --off: #7a857f;
-  --off-bg: #edf0ee;
+  --info: #2563eb;
+  --info-bg: #e8effc;
+  --off: #8e95a2;
+  --off-bg: #eef0f3;
 }
 
 @theme inline {
@@ -86,46 +95,102 @@
   --color-info-bg: var(--info-bg);
   --color-off: var(--off);
   --color-off-bg: var(--off-bg);
+  --color-good-ink: var(--good-ink);
+  --color-glass: var(--glass);
+  --color-violet-50: var(--violet-50);
+  --color-violet-100: var(--violet-100);
+  --color-violet-200: var(--violet-200);
+  --color-violet-700: var(--violet-700);
+  --color-violet-800: var(--violet-800);
   --font-sans: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
-/* Taman Safari Zebra stripe accent */
-.zebra {
-  background: repeating-linear-gradient(118deg, var(--lime) 0 16px, var(--lime-2) 16px 28px);
+/* Mesh background: soft violet and blue-grey light behind the glass surfaces.
+   A fixed pseudo-element instead of background-attachment: fixed, so scrolling never repaints it. */
+body {
+  background-color: var(--bg);
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 55% at 100% 0%, rgba(110, 86, 207, 0.2), transparent 70%),
+    radial-gradient(55% 50% at 0% 0%, rgba(159, 179, 217, 0.38), transparent 70%),
+    radial-gradient(50% 45% at 85% 100%, rgba(155, 138, 240, 0.14), transparent 70%),
+    radial-gradient(45% 40% at 10% 95%, rgba(159, 179, 217, 0.22), transparent 70%),
+    var(--bg);
 }
 
-/* Page hero band: brand green with a faint zebra stripe and a grass edge, as on tamansafari.com */
+/* Glass panels. Blur only on the few sticky surfaces (sidebar, top bar); cards stay unblurred for smooth scrolling. */
+.glass-bar {
+  background: rgba(255, 255, 255, 0.62);
+  border-color: var(--glass-line);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+}
+.glass-card {
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  box-shadow: 0 12px 32px rgba(27, 26, 46, 0.06);
+}
+
+/* Violet banner used for page highlights */
 .hero-band {
-  background-color: var(--forest);
+  background-color: #6e56cf;
   background-image:
-    url("/grass.svg"),
-    repeating-linear-gradient(118deg, rgba(255, 255, 255, 0.04) 0 12px, transparent 12px 30px, rgba(255, 255, 255, 0.03) 30px 38px, transparent 38px 64px),
-    linear-gradient(100deg, #004422 0%, #0f542f 70%, #2c6a2e 100%);
-  background-repeat: repeat-x, repeat, no-repeat;
-  background-position: left bottom, 0 0, 0 0;
-  background-size: auto 22px, auto, auto;
+    radial-gradient(60% 90% at 100% 0%, rgba(195, 181, 245, 0.45), transparent 70%),
+    linear-gradient(125deg, #6e56cf 0%, #4a3896 100%);
 }
 
-/* Safari pulse for active cameras */
+/* Kept for older markup: a quiet violet stripe */
+.zebra {
+  background: linear-gradient(90deg, var(--lime) 0%, var(--accent) 100%);
+}
+
+/* Smooth scrolling: in-page jumps glide, and land below the sticky top bar */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+html {
+  scroll-padding-top: 4.5rem;
+}
+
+/* Safari pulse for active cameras. It animates only transform and opacity on a
+   pseudo-element, so the GPU handles it and it never repaints the page while scrolling. */
 @keyframes safariPulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(141, 196, 64, 0.7);
+    transform: scale(1);
+    opacity: 0.7;
   }
-  70% {
-    box-shadow: 0 0 0 7px rgba(141, 196, 64, 0);
-  }
+  70%,
   100% {
-    box-shadow: 0 0 0 0 rgba(141, 196, 64, 0);
+    transform: scale(2.75);
+    opacity: 0;
   }
 }
 
 .camera-pulse {
+  position: relative;
+}
+.camera-pulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(110, 86, 207, 0.45);
   animation: safariPulse 2s infinite;
+  will-change: transform, opacity;
+  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .camera-pulse,
+  .camera-pulse::after,
   .animate-pulse,
   .animate-ping {
     animation: none !important;

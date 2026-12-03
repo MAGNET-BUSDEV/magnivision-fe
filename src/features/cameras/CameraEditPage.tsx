@@ -3,24 +3,24 @@
 import { useState } from "react";
 import Link from "next/link";
 import { CameraTabs } from "@/components/client";
-import { ArrowLeft, Save, Sliders, AlertCircle, Check } from "lucide-react";
+import { Save, Sliders, AlertCircle, Check, Video } from "lucide-react";
 import { useCamerasGet, useCamerasUpdate } from "@/api/generated/cameras/cameras";
 import { useUsecasesList } from "@/api/generated/usecases/usecases";
 import { useMe } from "@/auth/AuthProvider";
 import { roleAtLeast } from "@/auth/roles";
 import { RequireRole } from "@/auth/RequireRole";
-import { PageHeader, Card } from "@/components/ui";
+import { BTN_SECONDARY, PageHeader, Card } from "@/components/ui";
 import { ApiError } from "@/api/http";
-import type { CameraViewDto, UpdateCameraDto, SourceType, StreamChoice, UseCaseDto } from "@/api/generated/zooVisionAPI.schemas";
+import type { CameraViewDto, UpdateCameraDto, SourceType, StreamChoice } from "@/api/generated/magniVisionAPI.schemas";
 
 interface CameraEditFormProps {
   id: string;
   camera: CameraViewDto;
   isSuperadmin: boolean;
-  usecase?: UseCaseDto;
+  usecaseText: string;
 }
 
-function CameraEditForm({ id, camera, isSuperadmin, usecase }: CameraEditFormProps) {
+function CameraEditForm({ id, camera, isSuperadmin, usecaseText }: CameraEditFormProps) {
   const [name, setName] = useState(camera.name ?? "");
   const [area, setArea] = useState(camera.area ?? "");
   const [enabled, setEnabled] = useState(camera.enabled ?? true);
@@ -64,7 +64,7 @@ function CameraEditForm({ id, camera, isSuperadmin, usecase }: CameraEditFormPro
         setSaveSuccess(false);
         if (err instanceof ApiError) {
           if (err.code === "ROLE_REQUIRED") {
-            setGeneralError("Izin tidak mencukupi untuk mengubah parameter teknis kamera ini.");
+            setGeneralError("You don't have permission to change this camera's technical settings.");
             if (err.errors) {
               const errs: Record<string, string> = {};
               for (const e of err.errors) {
@@ -79,12 +79,12 @@ function CameraEditForm({ id, camera, isSuperadmin, usecase }: CameraEditFormPro
               errs[key] = item.message;
             }
             setFieldErrors(errs);
-            setGeneralError(err.message || "Terdapat kesalahan validasi.");
+            setGeneralError(err.message || "Some fields are not valid.");
           } else {
-            setGeneralError(err.message || "Gagal memperbarui kamera.");
+            setGeneralError(err.message || "Could not update the camera.");
           }
         } else {
-          setGeneralError("Terjadi kesalahan sistem.");
+          setGeneralError("Something went wrong.");
         }
       },
     },
@@ -127,7 +127,7 @@ function CameraEditForm({ id, camera, isSuperadmin, usecase }: CameraEditFormPro
       {saveSuccess && (
         <div className="mb-6 inline-flex w-full items-center gap-2 rounded-2xl border border-good/25 bg-good-bg p-4 text-xs font-bold text-good">
           <Check className="size-4 text-good" />
-          <span>Pengaturan kamera berhasil diperbarui.</span>
+          <span>Camera settings saved.</span>
         </div>
       )}
 
@@ -141,11 +141,11 @@ function CameraEditForm({ id, camera, isSuperadmin, usecase }: CameraEditFormPro
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        <Card title="Identitas Kamera" subtitle="Nama, area operasional, dan status aktif">
+        <Card title="Camera identity" subtitle="Name, area and whether it is active">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                ID Kamera (Permanen)
+              <label className="block text-[13px] font-extrabold text-ink">
+                Camera ID (permanent)
               </label>
               <div className="mt-1.5 rounded-xl border border-line bg-surface-2 px-3 py-2 text-xs font-mono font-bold text-muted">
                 {camera.id}
@@ -153,17 +153,17 @@ function CameraEditForm({ id, camera, isSuperadmin, usecase }: CameraEditFormPro
             </div>
 
             <div>
-              <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                Use-Case Analitik AI
+              <label className="block text-[13px] font-extrabold text-ink">
+                AI use cases
               </label>
               <div className="mt-1.5 rounded-xl border border-line bg-surface-2 px-3 py-2 text-xs font-bold text-muted">
-                {usecase?.label ?? camera.useCase} ({camera.useCase})
+                {usecaseText}
               </div>
             </div>
 
             <div>
-              <label htmlFor="edit-name" className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                Nama Kamera <span className="text-crit">*</span>
+              <label htmlFor="edit-name" className="block text-[13px] font-extrabold text-ink">
+                Camera name <span className="text-crit">*</span>
               </label>
               <input
                 id="edit-name"
@@ -172,7 +172,7 @@ function CameraEditForm({ id, camera, isSuperadmin, usecase }: CameraEditFormPro
                 maxLength={100}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink focus:border-lime focus:outline-none focus:ring-2 focus:ring-lime/20"
+                className="mt-1.5 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               />
               {fieldErrors["name"] && (
                 <p className="mt-1 text-[11px] font-bold text-crit">{fieldErrors["name"]}</p>
@@ -180,8 +180,8 @@ function CameraEditForm({ id, camera, isSuperadmin, usecase }: CameraEditFormPro
             </div>
 
             <div>
-              <label htmlFor="edit-area" className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                Area Operasional
+              <label htmlFor="edit-area" className="block text-[13px] font-extrabold text-ink">
+                Area
               </label>
               <input
                 id="edit-area"
@@ -189,8 +189,8 @@ function CameraEditForm({ id, camera, isSuperadmin, usecase }: CameraEditFormPro
                 maxLength={100}
                 value={area}
                 onChange={(e) => setArea(e.target.value)}
-                placeholder="Misal: Gerbang Utama"
-                className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink focus:border-lime focus:outline-none focus:ring-2 focus:ring-lime/20"
+                placeholder="e.g. Main gate"
+                className="mt-1.5 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               />
               {fieldErrors["area"] && (
                 <p className="mt-1 text-[11px] font-bold text-crit">{fieldErrors["area"]}</p>
@@ -203,10 +203,10 @@ function CameraEditForm({ id, camera, isSuperadmin, usecase }: CameraEditFormPro
                 type="checkbox"
                 checked={enabled}
                 onChange={(e) => setEnabled(e.target.checked)}
-                className="size-4 rounded border-line text-forest focus:ring-lime"
+                className="size-4 rounded border-line text-forest focus:ring-accent/30"
               />
               <label htmlFor="edit-enabled" className="text-xs font-bold text-ink cursor-pointer">
-                Kamera Aktif (Proses pipeline analitik AI berjalan)
+                Camera active (the AI pipeline runs)
               </label>
             </div>
           </div>
@@ -214,32 +214,32 @@ function CameraEditForm({ id, camera, isSuperadmin, usecase }: CameraEditFormPro
 
         {/* Superadmin Section */}
         <Card
-          title="Konfigurasi Stream & Engine"
+          title="Stream and engine"
           subtitle={
             isSuperadmin
-              ? "Parameter teknis RTSP/WebRTC dan alokasi engine AI"
-              : "Hanya Superadmin yang memiliki izin untuk mengubah konfigurasi stream"
+              ? "RTSP/WebRTC settings and AI engine assignment"
+              : "Only a superadmin can change stream settings"
           }
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                Tipe Sumber
+              <label className="block text-[13px] font-extrabold text-ink">
+                Source type
               </label>
               <select
                 disabled={!isSuperadmin}
                 value={sourceType}
                 onChange={(e) => setSourceType(e.target.value as SourceType)}
-                className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink disabled:bg-surface-2 disabled:text-muted focus:border-lime focus:outline-none"
+                className="mt-1.5 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink disabled:bg-surface-2 disabled:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               >
                 <option value="RTSP">RTSP (Real-Time Streaming Protocol)</option>
-                <option value="WEBRTC">WebRTC (WHEP / Low-Latency)</option>
-                <option value="STATIC_IMAGE">Static Image (Mock / Testing)</option>
+                <option value="WEBRTC">WebRTC (WHEP, low latency)</option>
+                <option value="STATIC_IMAGE">Static image (mock, testing)</option>
               </select>
             </div>
 
             <div>
-              <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
+              <label className="block text-[13px] font-extrabold text-ink">
                 Engine Group
               </label>
               <input
@@ -248,12 +248,12 @@ function CameraEditForm({ id, camera, isSuperadmin, usecase }: CameraEditFormPro
                 value={engineGroup}
                 onChange={(e) => setEngineGroup(e.target.value)}
                 placeholder="default"
-                className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink disabled:bg-surface-2 disabled:text-muted focus:border-lime focus:outline-none"
+                className="mt-1.5 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink disabled:bg-surface-2 disabled:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
+              <label className="block text-[13px] font-extrabold text-ink">
                 Main Stream URL <span className="text-crit">*</span>
               </label>
               <input
@@ -263,7 +263,7 @@ function CameraEditForm({ id, camera, isSuperadmin, usecase }: CameraEditFormPro
                 value={mainStreamUrl}
                 onChange={(e) => setMainStreamUrl(e.target.value)}
                 placeholder="rtsp://192.168.1.100:554/ch0/main"
-                className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-mono font-bold text-ink disabled:bg-surface-2 disabled:text-muted focus:border-lime focus:outline-none"
+                className="mt-1.5 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-mono font-semibold text-ink disabled:bg-surface-2 disabled:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               />
               {fieldErrors["mainStreamUrl"] && (
                 <p className="mt-1 text-[11px] font-bold text-crit">{fieldErrors["mainStreamUrl"]}</p>
@@ -271,8 +271,8 @@ function CameraEditForm({ id, camera, isSuperadmin, usecase }: CameraEditFormPro
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                Sub Stream URL (Opsional)
+              <label className="block text-[13px] font-extrabold text-ink">
+                Sub stream URL (optional)
               </label>
               <input
                 disabled={!isSuperadmin}
@@ -280,12 +280,12 @@ function CameraEditForm({ id, camera, isSuperadmin, usecase }: CameraEditFormPro
                 value={subStreamUrl}
                 onChange={(e) => setSubStreamUrl(e.target.value)}
                 placeholder="rtsp://192.168.1.100:554/ch0/sub"
-                className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-mono font-bold text-ink disabled:bg-surface-2 disabled:text-muted focus:border-lime focus:outline-none"
+                className="mt-1.5 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-mono font-semibold text-ink disabled:bg-surface-2 disabled:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
+              <label className="block text-[13px] font-extrabold text-ink">
                 Target Frame Rate (FPS)
               </label>
               <input
@@ -295,22 +295,22 @@ function CameraEditForm({ id, camera, isSuperadmin, usecase }: CameraEditFormPro
                 max={60}
                 value={targetFps}
                 onChange={(e) => setTargetFps(Number(e.target.value))}
-                className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink disabled:bg-surface-2 disabled:text-muted focus:border-lime focus:outline-none"
+                className="mt-1.5 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink disabled:bg-surface-2 disabled:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                Stream untuk Inferensi AI
+              <label className="block text-[13px] font-extrabold text-ink">
+                Stream for AI inference
               </label>
               <select
                 disabled={!isSuperadmin}
                 value={inferenceStream}
                 onChange={(e) => setInferenceStream(e.target.value as StreamChoice)}
-                className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink disabled:bg-surface-2 disabled:text-muted focus:border-lime focus:outline-none"
+                className="mt-1.5 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink disabled:bg-surface-2 disabled:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               >
-                <option value="MAIN">Main Stream (Resolusi Penuh)</option>
-                <option value="SUB">Sub Stream (Hemat Bandwidth & Komputasi)</option>
+                <option value="MAIN">Main stream (full resolution)</option>
+                <option value="SUB">Sub stream (saves bandwidth and compute)</option>
               </select>
             </div>
 
@@ -322,10 +322,10 @@ function CameraEditForm({ id, camera, isSuperadmin, usecase }: CameraEditFormPro
                   type="checkbox"
                   checked={auditCamera}
                   onChange={(e) => setAuditCamera(e.target.checked)}
-                  className="size-4 rounded border-line text-forest focus:ring-lime disabled:opacity-50"
+                  className="size-4 rounded border-line text-forest focus:ring-accent/30 disabled:opacity-50"
                 />
                 <label htmlFor="edit-audit" className="text-xs font-bold text-ink cursor-pointer">
-                  Kamera Audit Sensitif (Setiap perubahan konfigurasi memicu alert di System Log)
+                  Sensitive audit camera (every config change raises an alert in the system log)
                 </label>
               </div>
             </div>
@@ -334,8 +334,8 @@ function CameraEditForm({ id, camera, isSuperadmin, usecase }: CameraEditFormPro
 
         {/* Incident Recording */}
         <Card
-          title="Perekaman Klip Insiden"
-          subtitle="Buffer video sebelum & sesudah kejadian untuk verifikasi bukti"
+          title="Incident clip recording"
+          subtitle="Video kept from before and after an event, as evidence"
         >
           <div className="space-y-4">
             <div className="flex items-center gap-2">
@@ -345,16 +345,16 @@ function CameraEditForm({ id, camera, isSuperadmin, usecase }: CameraEditFormPro
                 type="checkbox"
                 checked={recordingEnabled}
                 onChange={(e) => setRecordingEnabled(e.target.checked)}
-                className="size-4 rounded border-line text-forest focus:ring-lime disabled:opacity-50"
+                className="size-4 rounded border-line text-forest focus:ring-accent/30 disabled:opacity-50"
               />
               <label htmlFor="rec-enabled-edit" className="text-xs font-bold text-ink cursor-pointer">
-                Aktifkan Perekaman Klip Insiden
+                Record incident clips
               </label>
             </div>
 
             <div>
-              <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                Masa Retensi (Hari)
+              <label className="block text-[13px] font-extrabold text-ink">
+                Retention (days)
               </label>
               <input
                 disabled={!isSuperadmin}
@@ -362,15 +362,15 @@ function CameraEditForm({ id, camera, isSuperadmin, usecase }: CameraEditFormPro
                 min={1}
                 max={3650}
                 value={retentionDays}
-                placeholder="ikut pengaturan situs"
+                placeholder="use site setting"
                 onChange={(e) => setRetentionDays(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink disabled:bg-surface-2 disabled:text-muted focus:border-lime focus:outline-none"
+                className="mt-1.5 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink disabled:bg-surface-2 disabled:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                Retensi bukti (hari)
+              <label className="block text-[13px] font-extrabold text-ink">
+                Evidence retention (days)
               </label>
               <input
                 disabled={!isSuperadmin}
@@ -378,22 +378,22 @@ function CameraEditForm({ id, camera, isSuperadmin, usecase }: CameraEditFormPro
                 min={1}
                 max={3650}
                 value={evidenceRetentionDays}
-                placeholder="ikut pengaturan situs"
+                placeholder="use site setting"
                 onChange={(e) => setEvidenceRetentionDays(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink disabled:bg-surface-2 disabled:text-muted focus:border-lime focus:outline-none"
+                className="mt-1.5 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink disabled:bg-surface-2 disabled:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               />
               {fieldErrors["recording.evidenceRetentionDays"] && (
                 <p className="mt-1 text-[11px] font-bold text-crit">{fieldErrors["recording.evidenceRetentionDays"]}</p>
               )}
               <p className="mt-1 text-[11px] text-muted">
-                Menurunkan nilai ini menghapus klip bukti yang lebih lama pada pembersihan berikutnya (setiap jam).
+                Lowering this deletes older evidence clips at the next hourly cleanup.
               </p>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                  Klip Sebelum (Detik)
+                <label className="block text-[13px] font-extrabold text-ink">
+                  Clip before (seconds)
                 </label>
                 <input
                   disabled={!isSuperadmin}
@@ -402,12 +402,12 @@ function CameraEditForm({ id, camera, isSuperadmin, usecase }: CameraEditFormPro
                   max={60}
                   value={clipBeforeSec}
                   onChange={(e) => setClipBeforeSec(Number(e.target.value))}
-                  className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink disabled:bg-surface-2 disabled:text-muted focus:border-lime focus:outline-none"
+                  className="mt-1.5 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink disabled:bg-surface-2 disabled:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
                 />
               </div>
               <div>
-                <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                  Klip Sesudah (Detik)
+                <label className="block text-[13px] font-extrabold text-ink">
+                  Clip after (seconds)
                 </label>
                 <input
                   disabled={!isSuperadmin}
@@ -416,7 +416,7 @@ function CameraEditForm({ id, camera, isSuperadmin, usecase }: CameraEditFormPro
                   max={120}
                   value={clipAfterSec}
                   onChange={(e) => setClipAfterSec(Number(e.target.value))}
-                  className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink disabled:bg-surface-2 disabled:text-muted focus:border-lime focus:outline-none"
+                  className="mt-1.5 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink disabled:bg-surface-2 disabled:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
                 />
               </div>
             </div>
@@ -426,17 +426,17 @@ function CameraEditForm({ id, camera, isSuperadmin, usecase }: CameraEditFormPro
         <div className="flex items-center justify-end gap-3 pt-2">
           <Link
             href="/config/cameras"
-            className="rounded-xl border border-line px-5 py-2.5 text-xs font-bold text-ink-2 hover:bg-surface-2"
+            className="min-h-11 rounded-xl border border-ink/10 bg-white/[0.72] px-[18px] text-sm font-extrabold text-ink transition hover:bg-white"
           >
-            Batal
+            Cancel
           </Link>
           <button
             type="submit"
             disabled={updateMutation.isPending}
-            className="inline-flex items-center gap-2 rounded-xl bg-forest px-6 py-2.5 text-xs font-extrabold text-white shadow-md hover:bg-forest-dark hover:shadow-lg disabled:opacity-50"
+            className="inline-flex items-center gap-2 min-h-11 rounded-xl bg-accent px-[18px] text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(110,86,207,0.32)] transition hover:bg-accent-hover disabled:opacity-50"
           >
             <Save className="size-4" />
-            {updateMutation.isPending ? "Menyimpan..." : "Simpan Perubahan"}
+            {updateMutation.isPending ? "Saving…" : "Save changes"}
           </button>
         </div>
       </form>
@@ -452,31 +452,31 @@ export function CameraEditPage({ id }: { id: string }) {
   const usecasesQuery = useUsecasesList();
 
   const camera = cameraQuery.data;
-  const usecase = (usecasesQuery.data ?? []).find((u) => u.id === camera?.useCase);
+  const usecaseText =
+    (camera?.useCases ?? [])
+      .map((u) => `${(usecasesQuery.data ?? []).find((x) => x.id === u.useCase)?.label ?? u.useCase}${u.enabled ? "" : " (off)"}`)
+      .join(", ") || "None attached. Add one on the camera's Areas page.";
 
   return (
     <RequireRole min="MANAGER">
-      <Link
-        href="/config/cameras"
-        className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-bold text-muted transition hover:text-forest"
-      >
-        <ArrowLeft className="size-4" />
-        Semua kamera
-      </Link>
-
       <PageHeader
+        crumbs={[{ label: "Cameras", href: "/config/cameras" }, { label: camera?.name ?? id }]}
         title={camera?.name ?? id}
-        subtitle="Pengaturan kamera: identitas, status aktif, dan stream video."
-      />
+        subtitle={`${id}${camera?.area ? `, ${camera.area} area` : ""}${camera?.useCases?.length ? `. ${camera.useCases.length} use case${camera.useCases.length > 1 ? "s" : ""}.` : "."}`}
+      >
+        <Link href={`/live?cam=${encodeURIComponent(id)}`} className={BTN_SECONDARY}>
+          <Video aria-hidden className="size-[18px]" /> View live
+        </Link>
+      </PageHeader>
       <CameraTabs id={id} />
 
       {cameraQuery.isLoading ? (
         <Card>
-          <div className="py-12 text-center text-xs font-bold text-muted">Memuat data kamera...</div>
+          <div className="py-12 text-center text-xs font-bold text-muted">Loading camera…</div>
         </Card>
       ) : !camera ? (
         <Card>
-          <div className="py-12 text-center text-xs font-bold text-crit">Kamera tidak ditemukan.</div>
+          <div className="py-12 text-center text-xs font-bold text-crit">Camera not found.</div>
         </Card>
       ) : (
         <CameraEditForm
@@ -484,7 +484,7 @@ export function CameraEditPage({ id }: { id: string }) {
           id={id}
           camera={camera}
           isSuperadmin={isSuperadmin}
-          usecase={usecase}
+          usecaseText={usecaseText}
         />
       )}
     </RequireRole>

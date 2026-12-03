@@ -21,7 +21,7 @@ import { PageHeader, Card, Table, Badge, Mono } from "@/components/ui";
 import { ApiError } from "@/api/http";
 import { fmtLocalTime, siteZoneLabel } from "@/lib/time";
 import { useQueryClient } from "@tanstack/react-query";
-import type { UserDto } from "@/api/generated/zooVisionAPI.schemas";
+import type { UserDto } from "@/api/generated/magniVisionAPI.schemas";
 
 export function UsersPage() {
   const queryClient = useQueryClient();
@@ -62,7 +62,7 @@ export function UsersPage() {
       onError: (err) => {
         if (err instanceof ApiError) {
           if (err.code === "USERNAME_TAKEN" || err.statusCode === 409) {
-            setCreateFieldError({ username: "Username ini sudah digunakan oleh akun lain." });
+            setCreateFieldError({ username: "Another account already uses this username." });
           } else if (err.errors && err.errors.length > 0) {
             const errs: Record<string, string> = {};
             for (const item of err.errors) {
@@ -70,12 +70,12 @@ export function UsersPage() {
               errs[key] = item.message;
             }
             setCreateFieldError(errs);
-            setCreateGeneralError(err.message || "Terdapat kesalahan validasi.");
+            setCreateGeneralError(err.message || "Some fields are not valid.");
           } else {
-            setCreateGeneralError(err.message || "Gagal membuat akun pengguna.");
+            setCreateGeneralError(err.message || "Could not create the account.");
           }
         } else {
-          setCreateGeneralError("Terjadi kesalahan sistem saat membuat akun.");
+          setCreateGeneralError("Something went wrong while creating the account.");
         }
       },
     },
@@ -91,12 +91,12 @@ export function UsersPage() {
       onError: (err) => {
         if (err instanceof ApiError) {
           if (err.code === "LAST_SUPERADMIN" || err.statusCode === 409) {
-            setEditError(err.message || "Tidak dapat menonaktifkan atau menurunkan peran Superadmin terakhir.");
+            setEditError(err.message || "You can't deactivate or demote the last superadmin.");
           } else {
-            setEditError(err.message || "Gagal memperbarui akun pengguna.");
+            setEditError(err.message || "Could not update the account.");
           }
         } else {
-          setEditError("Terjadi kesalahan sistem saat memperbarui akun.");
+          setEditError("Something went wrong while updating the account.");
         }
       },
     },
@@ -117,7 +117,7 @@ export function UsersPage() {
     setCreateGeneralError(null);
 
     if (newPassword.length < 10) {
-      setCreateFieldError({ password: "Kata sandi minimal harus 10 karakter." });
+      setCreateFieldError({ password: "The password needs at least 10 characters." });
       return;
     }
 
@@ -137,7 +137,7 @@ export function UsersPage() {
     setEditError(null);
 
     if (editPassword && editPassword.length < 10) {
-      setEditError("Kata sandi baru minimal harus 10 karakter.");
+      setEditError("The new password needs at least 10 characters.");
       return;
     }
 
@@ -157,8 +157,8 @@ export function UsersPage() {
   return (
     <RequireRole min="MANAGER">
       <PageHeader
-        title="Pengguna"
-        subtitle="Akun operator, pengawas, dan administrator beserta perannya."
+        title="People"
+        subtitle="Control who can sign in and what they can change."
       >
         <button
           type="button"
@@ -167,19 +167,19 @@ export function UsersPage() {
             setCreateFieldError({});
             setCreateGeneralError(null);
           }}
-          className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] bg-lime px-4 text-[13px] font-extrabold text-forest-dark transition-colors hover:bg-lime-2"
+          className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-accent px-[18px] text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(110,86,207,0.32)] transition-colors hover:bg-accent-hover"
         >
           <UserPlus className="size-4" />
-          Tambah Pengguna
+          Add person
         </button>
       </PageHeader>
 
       <Card
-        title={`Pengguna Terdaftar (${users.length} Akun)`}
-        subtitle="Manager dapat mengelola akun USER dan MANAGER; hanya Superadmin yang dapat mengelola akun SUPERADMIN"
+        title={`People (${users.length})`}
+        subtitle="Managers can manage USER and MANAGER accounts; only a superadmin can manage SUPERADMIN accounts"
       >
         <Table
-          head={["Username & ID", "Nama Lengkap", "Peran Akses", "Status Akun", "Dibuat Pada", "Aksi"]}
+          head={["Username and ID", "Full name", "Role", "Status", "Created", "Actions"]}
           rows={users.map((u) => [
             <div key="username" className="flex flex-col">
               <span className="font-extrabold text-forest">{u.username}</span>
@@ -211,11 +211,11 @@ export function UsersPage() {
             <div key="status">
               {u.active ? (
                 <span className="inline-flex items-center gap-1 text-xs font-extrabold text-good">
-                  <UserCheck className="size-3.5" /> Aktif
+                  <UserCheck className="size-3.5" /> Active
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 text-xs font-bold text-muted">
-                  <UserX className="size-3.5" /> Nonaktif
+                  <UserX className="size-3.5" /> Inactive
                 </span>
               )}
             </div>,
@@ -228,7 +228,7 @@ export function UsersPage() {
               <button
                 type="button"
                 onClick={() => handleOpenEdit(u)}
-                className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-bold text-ink-2 transition hover:border-lime hover:bg-lime/10"
+                className="inline-flex items-center gap-1 min-h-10 rounded-xl border border-ink/10 bg-white px-3 py-1.5 text-sm font-semibold text-ink-2 transition hover:border-violet-200 hover:bg-violet-50"
               >
                 <Edit2 className="size-3.5" />
                 <span>Edit</span>
@@ -237,9 +237,9 @@ export function UsersPage() {
           ])}
           empty={
             usersQuery.isLoading
-              ? "Memuat daftar pengguna..."
+              ? "Loading users…"
               : users.length === 0
-              ? "Belum ada akun pengguna terdaftar."
+              ? "No user accounts yet."
               : undefined
           }
         />
@@ -247,12 +247,12 @@ export function UsersPage() {
 
       {/* Create User Modal */}
       {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(27,26,46,0.35)] p-4">
+          <div className="w-full max-w-md rounded-3xl border border-white/80 bg-white p-6 shadow-[0_24px_60px_rgba(27,26,46,0.22)]">
             <div className="flex items-center justify-between border-b border-line pb-3">
               <div className="flex items-center gap-2">
                 <UserPlus className="size-5 text-forest" />
-                <h3 className="text-base font-extrabold text-ink">Tambah Akun Pengguna</h3>
+                <h3 className="text-base font-extrabold text-ink">Add person</h3>
               </div>
               <button type="button" onClick={() => setCreateOpen(false)} className="text-muted hover:text-ink">
                 <X className="size-5" />
@@ -267,7 +267,7 @@ export function UsersPage() {
 
             <form onSubmit={handleCreateSubmit} className="mt-4 space-y-4">
               <div>
-                <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
+                <label className="block text-[13px] font-extrabold text-ink">
                   Username <span className="text-crit">*</span>
                 </label>
                 <input
@@ -276,8 +276,8 @@ export function UsersPage() {
                   pattern="^[a-z0-9._-]{3,32}$"
                   value={newUsername}
                   onChange={(e) => setNewUsername(e.target.value.toLowerCase())}
-                  placeholder="misal: bobby.safari"
-                  className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink focus:border-lime focus:outline-none"
+                  placeholder="e.g. alex.lee"
+                  className="mt-1 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
                 />
                 {createFieldError["username"] && (
                   <p className="mt-1 text-[11px] font-bold text-crit">{createFieldError["username"]}</p>
@@ -285,8 +285,8 @@ export function UsersPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                  Nama Lengkap <span className="text-crit">*</span>
+                <label className="block text-[13px] font-extrabold text-ink">
+                  Full name <span className="text-crit">*</span>
                 </label>
                 <input
                   type="text"
@@ -294,8 +294,8 @@ export function UsersPage() {
                   maxLength={100}
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
-                  placeholder="Bobby Pratama"
-                  className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink focus:border-lime focus:outline-none"
+                  placeholder="Alex Lee"
+                  className="mt-1 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
                 />
                 {createFieldError["name"] && (
                   <p className="mt-1 text-[11px] font-bold text-crit">{createFieldError["name"]}</p>
@@ -303,8 +303,8 @@ export function UsersPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                  Kata Sandi Awal <span className="text-crit">*</span>
+                <label className="block text-[13px] font-extrabold text-ink">
+                  Initial password <span className="text-crit">*</span>
                 </label>
                 <input
                   type="password"
@@ -313,8 +313,8 @@ export function UsersPage() {
                   maxLength={72}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Minimal 10 karakter"
-                  className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-mono font-bold text-ink focus:border-lime focus:outline-none"
+                  placeholder="At least 10 characters"
+                  className="mt-1 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-mono font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
                 />
                 {createFieldError["password"] && (
                   <p className="mt-1 text-[11px] font-bold text-crit">{createFieldError["password"]}</p>
@@ -322,18 +322,18 @@ export function UsersPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                  Peran Akses <span className="text-crit">*</span>
+                <label className="block text-[13px] font-extrabold text-ink">
+                  Role <span className="text-crit">*</span>
                 </label>
                 <select
                   value={newRole}
                   onChange={(e) => setNewRole(e.target.value as Role)}
-                  className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink focus:border-lime focus:outline-none"
+                  className="mt-1 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
                 >
-                  <option value="USER">USER (Operator Lapangan / Viewer Dashboard)</option>
-                  <option value="MANAGER">MANAGER (Pengawas / Pengatur Kamera & Ambang Batas)</option>
+                  <option value="USER">USER (operator, views dashboards)</option>
+                  <option value="MANAGER">MANAGER (supervisor, sets cameras and thresholds)</option>
                   {isSuperadmin && (
-                    <option value="SUPERADMIN">SUPERADMIN (Administrator Sistem Penuh)</option>
+                    <option value="SUPERADMIN">SUPERADMIN (full system administrator)</option>
                   )}
                 </select>
               </div>
@@ -342,16 +342,16 @@ export function UsersPage() {
                 <button
                   type="button"
                   onClick={() => setCreateOpen(false)}
-                  className="rounded-xl border border-line px-4 py-2 text-xs font-bold text-ink-2 hover:bg-surface-2"
+                  className="min-h-11 rounded-xl border border-ink/10 bg-white/[0.72] px-[18px] text-sm font-extrabold text-ink transition hover:bg-white"
                 >
-                  Batal
+                  Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={createMutation.isPending}
-                  className="rounded-xl bg-forest px-5 py-2 text-xs font-extrabold text-white hover:bg-forest-dark disabled:opacity-50"
+                  className="min-h-11 rounded-xl bg-accent px-[18px] text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(110,86,207,0.32)] transition hover:bg-accent-hover disabled:opacity-50"
                 >
-                  {createMutation.isPending ? "Menyimpan..." : "Buat Akun"}
+                  {createMutation.isPending ? "Saving…" : "Create account"}
                 </button>
               </div>
             </form>
@@ -361,12 +361,12 @@ export function UsersPage() {
 
       {/* Edit User Modal */}
       {editingUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(27,26,46,0.35)] p-4">
+          <div className="w-full max-w-md rounded-3xl border border-white/80 bg-white p-6 shadow-[0_24px_60px_rgba(27,26,46,0.22)]">
             <div className="flex items-center justify-between border-b border-line pb-3">
               <div className="flex items-center gap-2">
                 <Edit2 className="size-5 text-forest" />
-                <h3 className="text-base font-extrabold text-ink">Edit Akun: {editingUser.username}</h3>
+                <h3 className="text-base font-extrabold text-ink">Edit account: {editingUser.username}</h3>
               </div>
               <button type="button" onClick={() => setEditingUser(null)} className="text-muted hover:text-ink">
                 <X className="size-5" />
@@ -381,8 +381,8 @@ export function UsersPage() {
 
             <form onSubmit={handleUpdateSubmit} className="mt-4 space-y-4">
               <div>
-                <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                  Nama Lengkap
+                <label className="block text-[13px] font-extrabold text-ink">
+                  Full name
                 </label>
                 <input
                   type="text"
@@ -390,18 +390,18 @@ export function UsersPage() {
                   maxLength={100}
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink focus:border-lime focus:outline-none"
+                  className="mt-1 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                  Peran Akses
+                <label className="block text-[13px] font-extrabold text-ink">
+                  Access role
                 </label>
                 <select
                   value={editRole}
                   onChange={(e) => setEditRole(e.target.value as Role)}
-                  className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink focus:border-lime focus:outline-none"
+                  className="mt-1 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
                 >
                   <option value="USER">USER</option>
                   <option value="MANAGER">MANAGER</option>
@@ -415,26 +415,26 @@ export function UsersPage() {
                   id="user-active-edit"
                   checked={editActive}
                   onChange={(e) => setEditActive(e.target.checked)}
-                  className="size-4 rounded border-line text-forest focus:ring-lime"
+                  className="size-4 rounded border-line text-forest focus:ring-accent/30"
                 />
                 <label htmlFor="user-active-edit" className="text-xs font-bold text-ink cursor-pointer">
-                  Akun Aktif (Dapat masuk ke dashboard)
+                  Account active (can sign in)
                 </label>
               </div>
 
               <div className="border-t border-line/60 pt-3">
-                <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                  Ganti Kata Sandi (Opsional)
+                <label className="block text-[13px] font-extrabold text-ink">
+                  Change password (optional)
                 </label>
-                <p className="text-[11px] text-muted mb-1">Kosongkan jika tidak ingin mengubah kata sandi</p>
+                <p className="text-[11px] text-muted mb-1">Leave empty to keep the current password</p>
                 <input
                   type="password"
                   minLength={10}
                   maxLength={72}
                   value={editPassword}
                   onChange={(e) => setEditPassword(e.target.value)}
-                  placeholder="Kata sandi baru (minimal 10 karakter)"
-                  className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-mono font-bold text-ink focus:border-lime focus:outline-none"
+                  placeholder="New password (at least 10 characters)"
+                  className="w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-mono font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
                 />
               </div>
 
@@ -442,16 +442,16 @@ export function UsersPage() {
                 <button
                   type="button"
                   onClick={() => setEditingUser(null)}
-                  className="rounded-xl border border-line px-4 py-2 text-xs font-bold text-ink-2 hover:bg-surface-2"
+                  className="min-h-11 rounded-xl border border-ink/10 bg-white/[0.72] px-[18px] text-sm font-extrabold text-ink transition hover:bg-white"
                 >
-                  Batal
+                  Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={updateMutation.isPending}
-                  className="rounded-xl bg-forest px-5 py-2 text-xs font-extrabold text-white hover:bg-forest-dark disabled:opacity-50"
+                  className="min-h-11 rounded-xl bg-accent px-[18px] text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(110,86,207,0.32)] transition hover:bg-accent-hover disabled:opacity-50"
                 >
-                  {updateMutation.isPending ? "Menyimpan..." : "Simpan Perubahan"}
+                  {updateMutation.isPending ? "Saving…" : "Save changes"}
                 </button>
               </div>
             </form>

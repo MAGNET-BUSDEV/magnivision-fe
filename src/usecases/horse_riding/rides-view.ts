@@ -1,4 +1,4 @@
-import type { EventStatsRowDto } from '@/api/generated/zooVisionAPI.schemas';
+import type { EventStatsRowDto } from '@/api/generated/magniVisionAPI.schemas';
 import { fillBuckets } from '@/lib/buckets';
 import { localDate, localDayRange, localHour } from '@/lib/time';
 import { operatingHours } from '@/lib/util';

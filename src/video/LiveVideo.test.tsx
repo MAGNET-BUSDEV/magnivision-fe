@@ -22,12 +22,12 @@ describe('LiveVideo', () => {
 
   it('a still that failed once is retried on the next tick and shows again when it loads', () => {
     const { container, getByText } = render(
-      <LiveVideo cameraId="cam_a" alt="still" url={null} emptyText="Kamera Offline" />,
+      <LiveVideo cameraId="cam_a" alt="still" url={null} emptyText="Camera offline" />,
     );
     const img = container.querySelector('img')!;
     const firstSrc = img.getAttribute('src');
     fireEvent.error(img);
-    expect(getByText('Kamera Offline')).toBeTruthy();
+    expect(getByText('Camera offline')).toBeTruthy();
 
     act(() => vi.advanceTimersByTime(2000));
     const same = container.querySelector('img')!;

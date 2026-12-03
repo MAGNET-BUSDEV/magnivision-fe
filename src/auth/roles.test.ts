@@ -2,35 +2,31 @@ import { describe, it, expect } from 'vitest';
 import { NAV_SECTIONS, visibleNav, isNavActive } from './roles';
 
 describe('visibleNav and roles', () => {
-  it('USER sees only monitoring and account; MANAGER adds Pengelolaan and Log sistem; SUPERADMIN adds Token API and Dokumentasi API', () => {
+  it('USER sees monitoring and insights; MANAGER adds Setup and System', () => {
     const labels = (role: 'USER' | 'MANAGER' | 'SUPERADMIN') =>
       visibleNav(NAV_SECTIONS, role).flatMap((s) => s.items.map((i) => i.label));
 
-    const userTitles = visibleNav(NAV_SECTIONS, 'USER').map((s) => s.title);
-    expect(userTitles).toEqual(['Pemantauan']);
-    expect(labels('USER')).not.toContain('Kamera');
-    expect(labels('USER')).not.toContain('Log sistem');
+    expect(visibleNav(NAV_SECTIONS, 'USER').map((s) => s.title)).toEqual(['', 'Insights']);
+    expect(labels('USER')).toEqual(['Overview', 'Live cameras', 'Areas', 'Events', 'Reports', 'Analytics']);
 
-    const managerSections = visibleNav(NAV_SECTIONS, 'MANAGER');
-    const managerConfig = managerSections.find((s) => s.title === 'Pengelolaan');
-    expect(managerConfig).toBeDefined();
-    expect(managerConfig!.items.map((i) => i.label)).toEqual(['Kamera', 'Model AI', 'Pengguna', 'Pengaturan situs']);
-    expect(labels('MANAGER')).toContain('Log sistem');
-    expect(labels('MANAGER')).not.toContain('Token API');
-    expect(labels('MANAGER')).not.toContain('Dokumentasi API');
-
-    const superSystem = visibleNav(NAV_SECTIONS, 'SUPERADMIN').find((s) => s.title === 'Sistem');
-    expect(superSystem).toBeDefined();
-    expect(superSystem!.items.map((i) => i.label)).toEqual(['Log sistem', 'Token API', 'Dokumentasi API']);
-    expect(superSystem!.items.find((i) => i.label === 'Dokumentasi API')?.external).toBe(true);
+    expect(visibleNav(NAV_SECTIONS, 'MANAGER').map((s) => s.title)).toEqual(['', 'Insights', 'Setup', 'System']);
+    expect(labels('MANAGER')).toEqual([
+      'Overview', 'Live cameras', 'Areas', 'Events', 'Reports', 'Analytics',
+      'Cameras', 'AI models', 'People', 'Integrations', 'System log', 'Site settings',
+    ]);
+    // Token API and API docs are tabs inside Integrations, not menu items.
+    expect(labels('SUPERADMIN')).toEqual(labels('MANAGER'));
   });
 
-  it('marks Area operasional, Analitik and Log sistem active on every page under them', () => {
+  it('keeps the grouped item lit on every page under it', () => {
     const item = (label: string) => NAV_SECTIONS.flatMap((s) => s.items).find((i) => i.label === label)!;
-    expect(isNavActive(item('Area operasional'), '/cashier')).toBe(true);
-    expect(isNavActive(item('Analitik'), '/metrics')).toBe(true);
-    expect(isNavActive(item('Log sistem'), '/system-log/logins')).toBe(true);
-    expect(isNavActive(item('Ringkasan'), '/live')).toBe(false);
-    expect(isNavActive(item('Kamera'), '/config/cameras/cam_1/zones')).toBe(true);
+    for (const p of ['/vehicles', '/cashier', '/restaurant', '/rides', '/reports/people_counting']) expect(isNavActive(item('Reports'), p)).toBe(true);
+    expect(isNavActive(item('Analytics'), '/metrics')).toBe(true);
+    expect(isNavActive(item('Integrations'), '/config/api-tokens')).toBe(true);
+    expect(isNavActive(item('Integrations'), '/config/webhooks')).toBe(true);
+    expect(isNavActive(item('System log'), '/system-log/logins')).toBe(true);
+    expect(isNavActive(item('Overview'), '/live')).toBe(false);
+    expect(isNavActive(item('Cameras'), '/config/cameras/cam_1/zones')).toBe(true);
+    expect(isNavActive(item('Areas'), '/operational/cam_1')).toBe(true);
   });
 });

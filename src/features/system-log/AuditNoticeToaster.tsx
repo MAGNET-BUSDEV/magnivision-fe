@@ -40,15 +40,15 @@ export function AuditNoticeToaster() {
           </div>
 
           <div className="flex-1 text-xs">
-            <p className="font-extrabold text-gold-ink">Notifikasi Perubahan Kamera Audit</p>
+            <p className="font-extrabold text-gold-ink">Camera change</p>
             <p className="mt-1 font-semibold text-gold-ink leading-relaxed">
-              <strong>{t.actorName}</strong> mengubah kamera <strong>{t.cameraId}</strong> ({t.action})
+              <strong>{t.actorName}</strong> changed camera <strong>{t.cameraId}</strong> ({t.action})
             </p>
             <Link
               href="/system-log/audit"
               className="mt-2 inline-flex items-center gap-1 font-extrabold text-forest hover:underline"
             >
-              Lihat di Log Audit <ArrowRight className="size-3" />
+              View in audit log <ArrowRight className="size-3" />
             </Link>
           </div>
 

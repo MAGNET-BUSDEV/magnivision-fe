@@ -71,15 +71,15 @@ export function SystemEventsPage() {
 
     if (selectedType === "ALL" || selectedType === "camera_offline") {
       for (const inv of downtimeQuery.data?.rows ?? []) {
-        const dur = inv.durationSec ? `${Math.floor(inv.durationSec / 60)}m ${inv.durationSec % 60}s` : "Masih Offline";
+        const dur = inv.durationSec ? `${Math.floor(inv.durationSec / 60)}m ${inv.durationSec % 60}s` : "Still offline";
         list.push({
           id: inv.id,
           time: inv.start,
           type: "camera_offline",
           source: "DOWNTIME",
           severity: "warning",
-          target: inv.cameraName ?? inv.cameraId ?? "Kamera CCTV",
-          details: `Downtime Sensor Kamera: ${dur} (${inv.endReason || "Koneksi terputus"})`,
+          target: inv.cameraName ?? inv.cameraId ?? "Camera",
+          details: `Camera downtime: ${dur} (${inv.endReason || "Connection lost"})`,
         });
       }
     }
@@ -90,8 +90,8 @@ export function SystemEventsPage() {
   return (
     <RequireRole min="MANAGER">
       <PageHeader
-        title="Log sistem"
-        subtitle="Laporan engine AI: kamera terputus, error konfigurasi, dan masalah model."
+        title="System log"
+        subtitle="Change history, sign-ins and engine reports."
         date={pickedDate}
       >
         <CsvLink
@@ -106,37 +106,37 @@ export function SystemEventsPage() {
       <SystemLogTabs />
 
       {/* Filter toolbar */}
-      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="mb-5 grid rounded-3xl border border-white/80 bg-white/[0.66] p-[18px] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_12px_32px_rgba(27,26,46,0.06)] items-end grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2 mb-1">
-            Filter Tipe Kejadian Sistem
+          <label className="mb-1.5 block text-[13px] font-extrabold text-ink">
+            System event type
           </label>
           <select
             value={selectedType}
             onChange={(e) => setSelectedType(e.target.value)}
-            className="w-full rounded-2xl border border-line bg-surface py-2.5 px-4 text-xs font-semibold text-ink focus:border-lime focus:outline-none"
+            className="w-full min-h-11 rounded-xl border border-ink/10 bg-white py-2.5 px-4 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
           >
-            <option value="ALL">Semua Kejadian Sistem & Downtime</option>
-            <option value="camera_offline">Downtime Kamera (camera_offline)</option>
-            <option value="engine_started">Engine Dimulai (engine_started)</option>
-            <option value="events_dropped">Kejadian Terlewat (events_dropped)</option>
-            <option value="config_rejected">Konfigurasi Ditolak (config_rejected)</option>
-            <option value="model_validation_failed">Validasi Model Gagal (model_validation_failed)</option>
+            <option value="ALL">All system events and downtime</option>
+            <option value="camera_offline">Camera downtime (camera_offline)</option>
+            <option value="engine_started">Engine started (engine_started)</option>
+            <option value="events_dropped">Events dropped (events_dropped)</option>
+            <option value="config_rejected">Config rejected (config_rejected)</option>
+            <option value="model_validation_failed">Model validation failed (model_validation_failed)</option>
           </select>
         </div>
       </div>
 
       <Card
-        title={`Daftar Kejadian Sistem (${combinedEntries.length} Baris)`}
-        subtitle="Gabungan rekaman event pipeline dan durasi offline kamera sensor CCTV"
+        title={`System events (${combinedEntries.length})`}
+        subtitle="Pipeline events together with camera downtime"
       >
         <Table
           head={[
-            "Waktu",
-            "Tipe Kejadian",
-            "Sumber / Target",
-            "Tingkat (Severity)",
-            "Keterangan Data",
+            "Time",
+            "Event type",
+            "Source / target",
+            "Severity",
+            "Details",
           ]}
           rows={combinedEntries.map((e) => [
             fmtLocalTime(e.time),
@@ -157,9 +157,9 @@ export function SystemEventsPage() {
           ])}
           empty={
             eventsQuery.isLoading || downtimeQuery.isLoading
-              ? "Memuat log kejadian sistem..."
+              ? "Loading system events…"
               : combinedEntries.length === 0
-              ? `Tidak ada kejadian sistem pada tanggal ${pickedDate}.`
+              ? `No system events on ${pickedDate}.`
               : undefined
           }
         />

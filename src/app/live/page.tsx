@@ -6,7 +6,7 @@ export default function LiveRoute() {
     <Suspense
       fallback={
         <div className="py-16 text-center text-xs font-bold text-muted">
-          Memuat Live View...
+          Loading live view…
         </div>
       }
     >

@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Save } from "lucide-react";
 import { useSiteSettingsGet, useSiteSettingsUpdate } from "@/api/generated/site-settings/site-settings";
-import type { SiteSettingsDto, UpdateSiteSettingsDto } from "@/api/generated/zooVisionAPI.schemas";
+import type { SiteSettingsDto, UpdateSiteSettingsDto } from "@/api/generated/magniVisionAPI.schemas";
 import { ApiError } from "@/api/http";
 import { useMe } from "@/auth/AuthProvider";
 import { RequireRole } from "@/auth/RequireRole";
@@ -13,16 +13,16 @@ import { Badge, Card, Note, PageHeader } from "@/components/ui";
 import { setSiteTimeZone } from "@/lib/time";
 
 const INPUT =
-  "mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink disabled:bg-surface-2 disabled:text-muted focus:border-lime focus:outline-none";
-const LABEL = "block text-xs font-extrabold uppercase tracking-wider text-ink-2";
+  "mt-1.5 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink disabled:bg-surface-2 disabled:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20";
+const LABEL = "block text-[13px] font-extrabold text-ink";
 
 type DayKey = "recordingRetentionDays" | "snapshotRetentionDays" | "auditSnapshotRetentionDays" | "evidenceRetentionDays";
 
 const RETENTION: { key: DayKey; label: string; hint?: string }[] = [
-  { key: "recordingRetentionDays", label: "Retensi rekaman (hari)", hint: "Berlaku untuk kamera tanpa pengaturan sendiri" },
-  { key: "snapshotRetentionDays", label: "Retensi snapshot (hari)" },
-  { key: "auditSnapshotRetentionDays", label: "Retensi snapshot kamera audit (hari)" },
-  { key: "evidenceRetentionDays", label: "Retensi bukti (hari)", hint: "Berlaku untuk kamera tanpa pengaturan bukti sendiri" },
+  { key: "recordingRetentionDays", label: "Recording retention (days)", hint: "For cameras without their own setting" },
+  { key: "snapshotRetentionDays", label: "Snapshot retention (days)" },
+  { key: "auditSnapshotRetentionDays", label: "Audit camera snapshot retention (days)" },
+  { key: "evidenceRetentionDays", label: "Evidence retention (days)", hint: "For cameras without their own evidence setting" },
 ];
 
 function Field({ id, label, error, hint, children }: { id: string; label: string; error?: string; hint?: string; children: ReactNode }) {
@@ -42,6 +42,9 @@ function SiteSettingsForm({ settings, canEdit }: { settings: SiteSettingsDto; ca
   const queryClient = useQueryClient();
   const [siteName, setSiteName] = useState(settings.siteName);
   const [timeZone, setTimeZone] = useState(settings.timeZone);
+  const [brandSubtitle, setBrandSubtitle] = useState(settings.brandSubtitle ?? "");
+  const [brandLogoUrl, setBrandLogoUrl] = useState(settings.brandLogoUrl ?? "");
+  const [maxUseCases, setMaxUseCases] = useState(String(settings.maxUseCasesPerCamera ?? 4));
   const [days, setDays] = useState<Record<DayKey, string>>({
     recordingRetentionDays: String(settings.recordingRetentionDays),
     snapshotRetentionDays: String(settings.snapshotRetentionDays),
@@ -67,9 +70,9 @@ function SiteSettingsForm({ settings, canEdit }: { settings: SiteSettingsDto; ca
           const errs: Record<string, string> = {};
           for (const item of err.errors ?? []) errs[item.path.replace(/^\//, "")] = item.message;
           setFieldErrors(errs);
-          setGeneralError(err.message || "Gagal menyimpan pengaturan situs.");
+          setGeneralError(err.message || "Could not save the site settings.");
         } else {
-          setGeneralError("Terjadi kesalahan sistem.");
+          setGeneralError("Something went wrong while saving.");
         }
       },
     },
@@ -84,6 +87,12 @@ function SiteSettingsForm({ settings, canEdit }: { settings: SiteSettingsDto; ca
     const data: UpdateSiteSettingsDto = {};
     if (siteName.trim() !== settings.siteName) data.siteName = siteName.trim();
     if (timeZone.trim() !== settings.timeZone) data.timeZone = timeZone.trim();
+    // Branding: an empty field clears the value (null).
+    const sub = brandSubtitle.trim() || null;
+    if (sub !== (settings.brandSubtitle ?? null)) data.brandSubtitle = sub;
+    const logo = brandLogoUrl.trim() || null;
+    if (logo !== (settings.brandLogoUrl ?? null)) data.brandLogoUrl = logo;
+    if (Number(maxUseCases) !== settings.maxUseCasesPerCamera) data.maxUseCasesPerCamera = Number(maxUseCases);
     for (const { key } of RETENTION) {
       if (Number(days[key]) !== settings[key]) data[key] = Number(days[key]);
     }
@@ -105,9 +114,9 @@ function SiteSettingsForm({ settings, canEdit }: { settings: SiteSettingsDto; ca
         </div>
       )}
 
-      <Card title="Identitas dan zona waktu" subtitle="Nama situs dan zona waktu untuk semua jam dan laporan">
+      <Card title="Identity and time zone" subtitle="Site name and the time zone used for every time and report">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field id="site-name" label="Nama situs" error={fieldErrors["siteName"]}>
+          <Field id="site-name" label="Site name" error={fieldErrors["siteName"]}>
             <input
               id="site-name"
               type="text"
@@ -118,7 +127,7 @@ function SiteSettingsForm({ settings, canEdit }: { settings: SiteSettingsDto; ca
               className={INPUT}
             />
           </Field>
-          <Field id="site-zone" label="Zona waktu" error={fieldErrors["timeZone"]} hint="Nama zona IANA, misalnya Asia/Jakarta atau Asia/Makassar">
+          <Field id="site-zone" label="Time zone" error={fieldErrors["timeZone"]} hint="IANA zone name, for example Asia/Jakarta or Asia/Makassar">
             <input
               id="site-zone"
               type="text"
@@ -137,7 +146,60 @@ function SiteSettingsForm({ settings, canEdit }: { settings: SiteSettingsDto; ca
         </div>
       </Card>
 
-      <Card title="Retensi data" subtitle="Berapa lama data disimpan sebelum dibersihkan">
+      <Card title="Branding" subtitle="Shown on the sign-in page and at the top of the menu">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field id="site-subtitle" label="Subtitle" error={fieldErrors["brandSubtitle"]} hint="Optional, for example the site's city. Leave empty to hide it.">
+            <input
+              id="site-subtitle"
+              type="text"
+              maxLength={160}
+              disabled={!canEdit}
+              value={brandSubtitle}
+              onChange={(e) => setBrandSubtitle(e.target.value)}
+              className={INPUT}
+            />
+          </Field>
+          <Field id="site-logo" label="Logo URL" error={fieldErrors["brandLogoUrl"]} hint="A path such as /logo.png or an https:// address. Leave empty to use the Magnivision logo.">
+            <input
+              id="site-logo"
+              type="text"
+              inputMode="url"
+              maxLength={500}
+              pattern="(/[^/].*|https?://.+)"
+              title="A path starting with / or an http(s) URL"
+              disabled={!canEdit}
+              value={brandLogoUrl}
+              onChange={(e) => setBrandLogoUrl(e.target.value)}
+              className={INPUT}
+            />
+          </Field>
+        </div>
+      </Card>
+
+      <Card title="Cameras" subtitle="Limits for the AI use cases running on each camera">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field
+            id="site-max-uc"
+            label="Active use cases per camera"
+            error={fieldErrors["maxUseCasesPerCamera"]}
+            hint="1 to 16. Turning on or adding a use case beyond this is refused."
+          >
+            <input
+              id="site-max-uc"
+              type="number"
+              min={1}
+              max={16}
+              required
+              disabled={!canEdit}
+              value={maxUseCases}
+              onChange={(e) => setMaxUseCases(e.target.value)}
+              className={INPUT}
+            />
+          </Field>
+        </div>
+      </Card>
+
+      <Card title="Data retention" subtitle="How long data is kept before it is cleaned up">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {RETENTION.map(({ key, label, hint }) => (
             <Field key={key} id={`site-${key}`} label={label} error={fieldErrors[key]} hint={hint}>
@@ -158,18 +220,18 @@ function SiteSettingsForm({ settings, canEdit }: { settings: SiteSettingsDto; ca
 
       {canEdit ? (
         <div className="flex items-center justify-end gap-3 pt-2">
-          {saved && <Badge tone="good">Tersimpan</Badge>}
+          {saved && <Badge tone="good">Saved</Badge>}
           <button
             type="submit"
             disabled={update.isPending}
-            className="inline-flex items-center gap-2 rounded-xl bg-forest px-6 py-2.5 text-xs font-extrabold text-white shadow-md hover:bg-forest-dark hover:shadow-lg disabled:opacity-50"
+            className="inline-flex items-center gap-2 min-h-11 rounded-xl bg-accent px-[18px] text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(110,86,207,0.32)] transition hover:bg-accent-hover disabled:opacity-50"
           >
             <Save className="size-4" />
-            {update.isPending ? "Menyimpan..." : "Simpan"}
+            {update.isPending ? "Saving…" : "Save"}
           </button>
         </div>
       ) : (
-        <Note>Hanya Superadmin yang dapat mengubah pengaturan situs.</Note>
+        <Note>Only a superadmin can change site settings.</Note>
       )}
     </form>
   );
@@ -183,11 +245,11 @@ export function SiteSettingsPage() {
 
   return (
     <RequireRole min="MANAGER">
-      <PageHeader title="Pengaturan situs" subtitle="Zona waktu dan masa simpan data untuk seluruh situs." />
+      <PageHeader title="Site settings" subtitle="Branding, time zone, camera limits and data retention for the whole site." />
       {!settings ? (
         <Card>
           <div className="py-12 text-center text-xs font-bold text-muted">
-            {settingsQuery.isError ? "Gagal memuat pengaturan situs." : "Memuat pengaturan situs..."}
+            {settingsQuery.isError ? "Could not load the site settings." : "Loading site settings…"}
           </div>
         </Card>
       ) : (

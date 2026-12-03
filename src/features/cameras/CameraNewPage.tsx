@@ -3,13 +3,14 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Save, AlertCircle, Info, CheckCircle2 } from "lucide-react";
+import { Save, AlertCircle, Info, CheckCircle2 } from "lucide-react";
 import { useCamerasCreate } from "@/api/generated/cameras/cameras";
 import { useUsecasesList } from "@/api/generated/usecases/usecases";
 import { RequireRole } from "@/auth/RequireRole";
 import { PageHeader, Card } from "@/components/ui";
 import { ApiError } from "@/api/http";
-import type { CreateCameraDto, SourceType, StreamChoice } from "@/api/generated/zooVisionAPI.schemas";
+import type { CreateCameraDto, SourceType, StreamChoice } from "@/api/generated/magniVisionAPI.schemas";
+import { schemaDefaults } from "@/lib/schema-defaults";
 
 export function CameraNewPage() {
   const router = useRouter();
@@ -40,7 +41,7 @@ export function CameraNewPage() {
   const createMutation = useCamerasCreate({
     mutation: {
       onSuccess: (data) => {
-        router.push(`/config/cameras/${data.id}/zones`);
+        router.push(`/operational/${encodeURIComponent(data.id)}`);
       },
       onError: (err) => {
         if (err instanceof ApiError) {
@@ -51,12 +52,12 @@ export function CameraNewPage() {
               errs[key] = item.message;
             }
             setFieldErrors(errs);
-            setGeneralError(err.message || "Terdapat kesalahan validasi pada formulir.");
+            setGeneralError(err.message || "Some fields in the form are not valid.");
           } else {
-            setGeneralError(err.message || "Gagal membuat kamera baru.");
+            setGeneralError(err.message || "Could not create the camera.");
           }
         } else {
-          setGeneralError("Terjadi kesalahan sistem saat membuat kamera.");
+          setGeneralError("Something went wrong while creating the camera.");
         }
       },
     },
@@ -69,16 +70,16 @@ export function CameraNewPage() {
 
     // Initial default settings from selected use case if available
     const selectedUc = (usecasesQuery.data ?? []).find((u) => u.id === useCase);
+    // Contract v0.8: use cases are attached as a list (may be empty); settings start from the schema defaults.
     const defaultSettings =
       selectedUc?.settingsSchema && typeof selectedUc.settingsSchema === "object" && "default" in selectedUc.settingsSchema
         ? (selectedUc.settingsSchema.default as Record<string, unknown>)
-        : {};
+        : schemaDefaults(selectedUc?.settingsSchema);
 
     const payload: CreateCameraDto = {
       id: id.trim(),
       name: name.trim(),
       area: area.trim() ? area.trim() : null,
-      useCase,
       sourceType,
       mainStreamUrl: mainStreamUrl.trim(),
       subStreamUrl: subStreamUrl.trim() ? subStreamUrl.trim() : null,
@@ -86,8 +87,9 @@ export function CameraNewPage() {
       targetFps: Number(targetFps),
       inferenceStream,
       auditCamera,
-      note: note.trim() ? note.trim() : undefined,
-      settings: defaultSettings ?? {},
+      useCases: useCase
+        ? [{ useCase, targetFps: Number(targetFps), settings: defaultSettings ?? {}, note: note.trim() ? note.trim() : undefined }]
+        : [],
       recording: {
         enabled: recordingEnabled,
         stream: inferenceStream,
@@ -104,20 +106,15 @@ export function CameraNewPage() {
 
   return (
     <RequireRole min="SUPERADMIN">
-      <div className="mb-4">
-        <Link
-          href="/config/cameras"
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-muted transition hover:text-forest"
-        >
-          <ArrowLeft className="size-4" />
-          Kembali ke Daftar Kamera
-        </Link>
-      </div>
-
       <PageHeader
-        title="Tambah kamera"
-        subtitle="Daftarkan sumber stream dan pilih use case. Zona diatur setelah kamera dibuat."
-      />
+        crumbs={[{ label: "Cameras", href: "/config/cameras" }, { label: "Add camera" }]}
+        title="Add camera"
+        subtitle="Register the stream source and pick a use case. Zones are drawn after the camera is created."
+      >
+        <Link href="/config/cameras" className="min-h-11 px-2 text-sm leading-[44px] font-extrabold text-ink-2 hover:text-ink">
+          Cancel
+        </Link>
+      </PageHeader>
 
       {generalError && (
         <div role="alert" className="mb-6 rounded-2xl border border-crit/25 bg-crit-bg p-4 text-xs font-bold text-crit-ink">
@@ -129,13 +126,13 @@ export function CameraNewPage() {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        <Card title="Identitas & Lokasi Kamera" subtitle="Pengenal unik dan penempatan sensor di area Taman Safari">
+        <Card title="Camera identity and location" subtitle="A unique ID and where the camera sits on the site">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="cam-id" className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                ID Kamera <span className="text-crit">*</span>
+              <label htmlFor="cam-id" className="block text-[13px] font-extrabold text-ink">
+                Camera ID <span className="text-crit">*</span>
               </label>
-              <p className="mb-1.5 text-[11px] text-muted">Huruf kecil, angka, garis bawah (misal: gate_car_1)</p>
+              <p className="mb-1.5 text-[11px] text-muted">Lowercase letters, numbers and underscores (e.g. gate_car_1)</p>
               <input
                 id="cam-id"
                 type="text"
@@ -144,7 +141,7 @@ export function CameraNewPage() {
                 value={id}
                 onChange={(e) => setId(e.target.value)}
                 placeholder="gate_car_1"
-                className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink focus:border-lime focus:outline-none focus:ring-2 focus:ring-lime/20"
+                className="w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               />
               {fieldErrors["id"] && (
                 <p className="mt-1 text-[11px] font-bold text-crit">{fieldErrors["id"]}</p>
@@ -152,10 +149,10 @@ export function CameraNewPage() {
             </div>
 
             <div>
-              <label htmlFor="cam-name" className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                Nama Kamera <span className="text-crit">*</span>
+              <label htmlFor="cam-name" className="block text-[13px] font-extrabold text-ink">
+                Camera name <span className="text-crit">*</span>
               </label>
-              <p className="mb-1.5 text-[11px] text-muted">Label deskriptif (misal: Gerbang Masuk Mobil 1)</p>
+              <p className="mb-1.5 text-[11px] text-muted">A descriptive label (e.g. Car entry gate 1)</p>
               <input
                 id="cam-name"
                 type="text"
@@ -163,8 +160,8 @@ export function CameraNewPage() {
                 maxLength={100}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Gerbang Masuk Mobil 1"
-                className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink focus:border-lime focus:outline-none focus:ring-2 focus:ring-lime/20"
+                placeholder="Car entry gate 1"
+                className="w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               />
               {fieldErrors["name"] && (
                 <p className="mt-1 text-[11px] font-bold text-crit">{fieldErrors["name"]}</p>
@@ -172,18 +169,18 @@ export function CameraNewPage() {
             </div>
 
             <div>
-              <label htmlFor="cam-area" className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                Area Operasional
+              <label htmlFor="cam-area" className="block text-[13px] font-extrabold text-ink">
+                Area
               </label>
-              <p className="mb-1.5 text-[11px] text-muted">Zona atau wahana (misal: Gerbang Utama, Rainforest Resto)</p>
+              <p className="mb-1.5 text-[11px] text-muted">Zone or area (e.g. Main gate, Restaurant)</p>
               <input
                 id="cam-area"
                 type="text"
                 maxLength={100}
                 value={area}
                 onChange={(e) => setArea(e.target.value)}
-                placeholder="Gerbang Utama"
-                className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink focus:border-lime focus:outline-none focus:ring-2 focus:ring-lime/20"
+                placeholder="Main gate"
+                className="w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               />
               {fieldErrors["area"] && (
                 <p className="mt-1 text-[11px] font-bold text-crit">{fieldErrors["area"]}</p>
@@ -191,50 +188,51 @@ export function CameraNewPage() {
             </div>
 
             <div>
-              <label htmlFor="cam-usecase" className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                Use-Case Analitik AI <span className="text-crit">*</span>
+              <label htmlFor="cam-usecase" className="block text-[13px] font-extrabold text-ink">
+                First AI use case
               </label>
-              <p className="mb-1.5 text-[11px] text-muted">Model logika analitik dan penghitungan visual</p>
+              <p className="mb-1.5 text-[11px] text-muted">More use cases can be added on the camera page later</p>
               <select
                 id="cam-usecase"
                 value={useCase}
                 onChange={(e) => setUseCase(e.target.value)}
-                className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink focus:border-lime focus:outline-none focus:ring-2 focus:ring-lime/20"
+                className="w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               >
+                <option value="">None for now</option>
                 {assignableUsecases.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.label} ({u.id})
+                  <option key={u.id} value={u.id} disabled={u.licensed === false}>
+                    {u.label} ({u.id}){u.licensed === false ? " · not licensed" : ""}
                   </option>
                 ))}
               </select>
-              {fieldErrors["useCase"] && (
-                <p className="mt-1 text-[11px] font-bold text-crit">{fieldErrors["useCase"]}</p>
+              {(fieldErrors["useCases.0.useCase"] ?? fieldErrors["useCases"]) && (
+                <p className="mt-1 text-[11px] font-bold text-crit">{fieldErrors["useCases.0.useCase"] ?? fieldErrors["useCases"]}</p>
               )}
             </div>
           </div>
         </Card>
 
-        <Card title="Konfigurasi Stream Video (RTSP)" subtitle="Alamat URL stream sensor kamera CCTV (Tersimpan terenkripsi)">
+        <Card title="Video stream (RTSP)" subtitle="The camera stream URL (stored encrypted)">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="cam-source" className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                Tipe Sumber Stream
+              <label htmlFor="cam-source" className="block text-[13px] font-extrabold text-ink">
+                Stream source type
               </label>
               <select
                 id="cam-source"
                 value={sourceType}
                 onChange={(e) => setSourceType(e.target.value as SourceType)}
-                className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink focus:border-lime focus:outline-none focus:ring-2 focus:ring-lime/20"
+                className="mt-1.5 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               >
                 <option value="RTSP">RTSP (Real-Time Streaming Protocol)</option>
                 <option value="MEDIAMTX">MediaMTX Re-stream</option>
                 <option value="NX">Network Optix (Nx Witness)</option>
-                <option value="FILE">File Video Demo / Uji Coba</option>
+                <option value="FILE">Demo or test video file</option>
               </select>
             </div>
 
             <div>
-              <label htmlFor="cam-engine" className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
+              <label htmlFor="cam-engine" className="block text-[13px] font-extrabold text-ink">
                 Engine Group
               </label>
               <input
@@ -244,7 +242,7 @@ export function CameraNewPage() {
                 value={engineGroup}
                 onChange={(e) => setEngineGroup(e.target.value)}
                 placeholder="default"
-                className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink focus:border-lime focus:outline-none focus:ring-2 focus:ring-lime/20"
+                className="mt-1.5 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               />
               {fieldErrors["engineGroup"] && (
                 <p className="mt-1 text-[11px] font-bold text-crit">{fieldErrors["engineGroup"]}</p>
@@ -252,10 +250,10 @@ export function CameraNewPage() {
             </div>
 
             <div className="sm:col-span-2">
-              <label htmlFor="cam-mainstream" className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
+              <label htmlFor="cam-mainstream" className="block text-[13px] font-extrabold text-ink">
                 Main Stream URL <span className="text-crit">*</span>
               </label>
-              <p className="mb-1 text-[11px] text-muted">Contoh: rtsp://admin:password@192.168.1.100:554/stream1</p>
+              <p className="mb-1 text-[11px] text-muted">Example: rtsp://admin:password@192.168.1.100:554/stream1</p>
               <input
                 id="cam-mainstream"
                 type="text"
@@ -263,7 +261,7 @@ export function CameraNewPage() {
                 value={mainStreamUrl}
                 onChange={(e) => setMainStreamUrl(e.target.value)}
                 placeholder="rtsp://admin:password@192.168.1.100:554/stream1"
-                className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-mono font-bold text-ink focus:border-lime focus:outline-none focus:ring-2 focus:ring-lime/20"
+                className="w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-mono font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               />
               {fieldErrors["mainStreamUrl"] && (
                 <p className="mt-1 text-[11px] font-bold text-crit">{fieldErrors["mainStreamUrl"]}</p>
@@ -271,17 +269,17 @@ export function CameraNewPage() {
             </div>
 
             <div className="sm:col-span-2">
-              <label htmlFor="cam-substream" className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                Sub Stream URL (Opsional)
+              <label htmlFor="cam-substream" className="block text-[13px] font-extrabold text-ink">
+                Sub stream URL (optional)
               </label>
-              <p className="mb-1 text-[11px] text-muted">Stream resolusi lebih rendah untuk inferensi ringan atau grid multi-view</p>
+              <p className="mb-1 text-[11px] text-muted">A lower-resolution stream for light inference or multi-view grids</p>
               <input
                 id="cam-substream"
                 type="text"
                 value={subStreamUrl}
                 onChange={(e) => setSubStreamUrl(e.target.value)}
                 placeholder="rtsp://admin:password@192.168.1.100:554/stream2"
-                className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-mono font-bold text-ink focus:border-lime focus:outline-none focus:ring-2 focus:ring-lime/20"
+                className="w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-mono font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               />
               {fieldErrors["subStreamUrl"] && (
                 <p className="mt-1 text-[11px] font-bold text-crit">{fieldErrors["subStreamUrl"]}</p>
@@ -289,7 +287,7 @@ export function CameraNewPage() {
             </div>
 
             <div>
-              <label htmlFor="cam-fps" className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
+              <label htmlFor="cam-fps" className="block text-[13px] font-extrabold text-ink">
                 Target Frame Rate (FPS)
               </label>
               <input
@@ -299,7 +297,7 @@ export function CameraNewPage() {
                 max={30}
                 value={targetFps}
                 onChange={(e) => setTargetFps(Number(e.target.value))}
-                className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink focus:border-lime focus:outline-none focus:ring-2 focus:ring-lime/20"
+                className="mt-1.5 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               />
               {fieldErrors["targetFps"] && (
                 <p className="mt-1 text-[11px] font-bold text-crit">{fieldErrors["targetFps"]}</p>
@@ -307,17 +305,17 @@ export function CameraNewPage() {
             </div>
 
             <div>
-              <label htmlFor="cam-infstream" className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                Stream Inferensi AI
+              <label htmlFor="cam-infstream" className="block text-[13px] font-extrabold text-ink">
+                AI inference stream
               </label>
               <select
                 id="cam-infstream"
                 value={inferenceStream}
                 onChange={(e) => setInferenceStream(e.target.value as StreamChoice)}
-                className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink focus:border-lime focus:outline-none focus:ring-2 focus:ring-lime/20"
+                className="mt-1.5 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               >
-                <option value="MAIN">MAIN (Stream Utama)</option>
-                <option value="SUB">SUB (Sub Stream / Resolusi Rendah)</option>
+                <option value="MAIN">MAIN (main stream)</option>
+                <option value="SUB">SUB (sub stream, lower resolution)</option>
               </select>
             </div>
 
@@ -327,22 +325,22 @@ export function CameraNewPage() {
                 id="cam-audit"
                 checked={auditCamera}
                 onChange={(e) => setAuditCamera(e.target.checked)}
-                className="size-4 rounded border-line text-forest focus:ring-lime"
+                className="size-4 rounded border-line text-forest focus:ring-accent/30"
               />
               <label htmlFor="cam-audit" className="text-xs font-bold text-ink cursor-pointer">
-                Tandai sebagai Kamera Audit Sensitif (Perubahan konfigurasi akan memicu notifikasi audit instan)
+                Mark as a sensitive audit camera (config changes send an audit notice right away)
               </label>
             </div>
           </div>
         </Card>
 
         <Card
-          title="Pengaturan Perekaman Video (Recording Settings)"
-          subtitle="Penyimpanan klip video saat terdeteksi kejadian/insiden analitik"
+          title="Recording"
+          subtitle="Keep video clips when an event is detected"
         >
-          <div className="mb-3 inline-flex items-center gap-1.5 rounded-xl bg-lime/15 px-3 py-1.5 text-xs font-bold text-forest">
+          <div className="mb-3 inline-flex items-center gap-1.5 rounded-xl bg-violet-100 px-3 py-1.5 text-xs font-bold text-forest">
             <Info className="size-4 shrink-0" />
-            <span>Catatan: Fitur perekaman akan aktif penuh mulai Fase 4. Konfigurasi disimpan untuk persiapan stack engine.</span>
+            <span>Note: recording is fully active from phase 4. The settings are saved for when the engine is ready.</span>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -352,16 +350,16 @@ export function CameraNewPage() {
                 id="rec-enabled"
                 checked={recordingEnabled}
                 onChange={(e) => setRecordingEnabled(e.target.checked)}
-                className="size-4 rounded border-line text-forest focus:ring-lime"
+                className="size-4 rounded border-line text-forest focus:ring-accent/30"
               />
               <label htmlFor="rec-enabled" className="text-xs font-bold text-ink cursor-pointer">
-                Aktifkan Perekaman Klip Insiden
+                Record incident clips
               </label>
             </div>
 
             <div>
-              <label htmlFor="rec-retention" className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                Masa Retensi (Hari)
+              <label htmlFor="rec-retention" className="block text-[13px] font-extrabold text-ink">
+                Retention (days)
               </label>
               <input
                 id="rec-retention"
@@ -370,14 +368,14 @@ export function CameraNewPage() {
                 max={365}
                 value={retentionDays}
                 onChange={(e) => setRetentionDays(Number(e.target.value))}
-                className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink focus:border-lime focus:outline-none focus:ring-2 focus:ring-lime/20"
+                className="mt-1.5 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label htmlFor="rec-before" className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                  Klip Sebelum (Detik)
+                <label htmlFor="rec-before" className="block text-[13px] font-extrabold text-ink">
+                  Clip before (seconds)
                 </label>
                 <input
                   id="rec-before"
@@ -386,12 +384,12 @@ export function CameraNewPage() {
                   max={60}
                   value={clipBeforeSec}
                   onChange={(e) => setClipBeforeSec(Number(e.target.value))}
-                  className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink focus:border-lime focus:outline-none focus:ring-2 focus:ring-lime/20"
+                  className="mt-1.5 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
                 />
               </div>
               <div>
-                <label htmlFor="rec-after" className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                  Klip Sesudah (Detik)
+                <label htmlFor="rec-after" className="block text-[13px] font-extrabold text-ink">
+                  Clip after (seconds)
                 </label>
                 <input
                   id="rec-after"
@@ -400,7 +398,7 @@ export function CameraNewPage() {
                   max={120}
                   value={clipAfterSec}
                   onChange={(e) => setClipAfterSec(Number(e.target.value))}
-                  className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink focus:border-lime focus:outline-none focus:ring-2 focus:ring-lime/20"
+                  className="mt-1.5 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
                 />
               </div>
             </div>
@@ -410,17 +408,17 @@ export function CameraNewPage() {
         <div className="flex items-center justify-end gap-3 pt-2">
           <Link
             href="/config/cameras"
-            className="rounded-xl border border-line px-5 py-2.5 text-xs font-bold text-ink-2 hover:bg-surface-2"
+            className="min-h-11 rounded-xl border border-ink/10 bg-white/[0.72] px-[18px] text-sm font-extrabold text-ink transition hover:bg-white"
           >
-            Batal
+            Cancel
           </Link>
           <button
             type="submit"
             disabled={createMutation.isPending}
-            className="inline-flex items-center gap-2 rounded-xl bg-forest px-6 py-2.5 text-xs font-extrabold text-white shadow-md hover:bg-forest-dark hover:shadow-lg disabled:opacity-50"
+            className="inline-flex items-center gap-2 min-h-11 rounded-xl bg-accent px-[18px] text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(110,86,207,0.32)] transition hover:bg-accent-hover disabled:opacity-50"
           >
             <Save className="size-4" />
-            {createMutation.isPending ? "Menyimpan Kamera..." : "Simpan & Lanjutkan ke Zona"}
+            {createMutation.isPending ? "Saving camera…" : "Save and set zones"}
           </button>
         </div>
       </form>

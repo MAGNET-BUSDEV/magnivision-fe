@@ -7,8 +7,11 @@ import { useCamerasList } from '@/api/generated/cameras/cameras';
 import { useUsecasesList } from '@/api/generated/usecases/usecases';
 import { useStatus } from '@/live';
 import type { CameraStatus } from '@/contract/web';
+import type { CameraViewDto } from '@/api/generated/magniVisionAPI.schemas';
 import { LiveTile, liveHealth } from './LiveTile';
+import { BTN_SECONDARY, GLASS_SURFACE, InfoNote, PageHeader, Segmented } from '@/components/ui';
 import { CameraView } from './CameraView';
+import { enabledUseCaseIds, firstConfigError } from '@/lib/camera-usecases';
 
 // Grid density of the tile wall (view preference only, nothing is stored).
 const LAYOUTS = [
@@ -18,13 +21,7 @@ const LAYOUTS = [
 ] as const;
 type LayoutId = (typeof LAYOUTS)[number]['id'];
 
-const DOT: Record<ReturnType<typeof liveHealth>, string> = {
-  on: 'bg-[#2e8b3e]',
-  lag: 'bg-warn',
-  off: 'bg-off',
-};
-
-const isProblem = (s: CameraStatus | null | undefined) => liveHealth(s) !== 'on' || Boolean(s?.configError);
+const isProblem = (s: CameraStatus | null | undefined) => liveHealth(s) !== 'on' || Boolean(firstConfigError(s));
 
 export function LivePage() {
   const router = useRouter();
@@ -44,6 +41,9 @@ export function LivePage() {
   const cameras = (camerasQuery.data ?? []).filter((c) => c.enabled);
   const areas = Array.from(new Set(cameras.map((c) => c.area).filter(Boolean))) as string[];
   const usecasesMap = new Map((usecasesQuery.data ?? []).map((u) => [u.id, u.label]));
+  // A camera may run several use cases (contract v0.7): list the enabled ones.
+  const ucLabel = (cam: CameraViewDto) =>
+    enabledUseCaseIds(cam).map((id) => usecasesMap.get(id) ?? id).join(', ') || 'No use case';
 
   const q = search.trim().toLowerCase();
   const filteredCameras = cameras.filter((cam) => {
@@ -56,11 +56,11 @@ export function LivePage() {
     return matchSearch && matchArea && (!problemsOnly || isProblem(liveStatus[cam.id]));
   });
 
-  // Camera list on the left, grouped by area (same filter as the wall).
-  const groups = Array.from(new Set(filteredCameras.map((c) => c.area || 'Lainnya'))).map((area) => ({
-    area,
-    cams: filteredCameras.filter((c) => (c.area || 'Lainnya') === area),
-  }));
+  // Problems first (critical/paused/offline), then the rest, as in the mockup.
+  const sortedCameras = [...filteredCameras].sort(
+    (a, b) => Number(isProblem(liveStatus[b.id])) - Number(isProblem(liveStatus[a.id])),
+  );
+  const problemCount = cameras.filter((c) => isProblem(liveStatus[c.id])).length;
 
   const online = cameras.filter((c) => liveStatus[c.id]).length;
   const activeCamera = activeCamId ? cameras.find((c) => c.id === activeCamId) : null;
@@ -75,156 +75,95 @@ export function LivePage() {
     const i = cameras.findIndex((c) => c.id === activeCamera.id);
     const step = (d: number) => open(cameras[(i + d + cameras.length) % cameras.length].id);
     return (
-      <div className="-mx-4 -my-6 sm:-mx-6 2xl:-mx-8">
-        <CameraView
-          key={activeCamera.id}
-          camera={activeCamera}
-          status={liveStatus[activeCamera.id]}
-          usecaseLabel={usecasesMap.get(activeCamera.useCase)}
-          onPrev={cameras.length > 1 ? () => step(-1) : undefined}
-          onNext={cameras.length > 1 ? () => step(1) : undefined}
-          onClose={() => router.push('/live')}
-        />
-      </div>
+      <CameraView
+        key={activeCamera.id}
+        camera={activeCamera}
+        status={liveStatus[activeCamera.id]}
+        usecaseLabel={ucLabel(activeCamera)}
+        position={{ index: i + 1, total: cameras.length }}
+        onPrev={cameras.length > 1 ? () => step(-1) : undefined}
+        onNext={cameras.length > 1 ? () => step(1) : undefined}
+        onClose={() => router.push('/live')}
+      />
     );
   }
 
   return (
-    <div className="-mx-4 -my-6 flex min-h-[calc(100vh-56px)] flex-col sm:-mx-6 lg:flex-row 2xl:-mx-8">
-      {/* Camera list */}
-      <aside aria-label="Daftar kamera" className="flex shrink-0 flex-col border-line bg-surface max-lg:border-b lg:w-[288px] lg:border-r">
-        <div className="flex flex-col gap-2.5 border-b border-line-soft p-4">
-          <div className="flex h-10 items-center gap-2 rounded-[10px] border border-[#cfe0d8] px-2.5 focus-within:border-forest focus-within:ring-2 focus-within:ring-lime/40">
-            <Search aria-hidden className="size-4 shrink-0 text-muted" />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari kamera"
-              aria-label="Cari kamera"
-              className="min-w-0 flex-1 bg-transparent text-sm font-medium text-ink outline-none placeholder:text-muted"
-            />
-          </div>
-          <select
-            value={selectedArea}
-            onChange={(e) => setSelectedArea(e.target.value)}
-            aria-label="Filter area"
-            className="h-10 cursor-pointer rounded-[10px] border border-[#cfe0d8] bg-surface px-2.5 text-[13px] font-semibold text-ink focus:border-forest focus:ring-2 focus:ring-lime/40 focus:outline-none"
-          >
-            <option value="ALL">Semua area ({cameras.length})</option>
-            {areas.map((a) => (
-              <option key={a} value={a}>
-                {a} ({cameras.filter((c) => c.area === a).length})
-              </option>
-            ))}
-          </select>
-          <label className="flex cursor-pointer items-center gap-2 text-[13px] font-semibold">
-            <input
-              type="checkbox"
-              checked={problemsOnly}
-              onChange={(e) => setProblemsOnly(e.target.checked)}
-              className="size-4 accent-forest"
-            />
-            Tampilkan yang bermasalah saja
-          </label>
-        </div>
-        <nav aria-label="Kamera per area" className="max-h-64 overflow-y-auto lg:max-h-none">
-          {groups.map((g) => (
-            <div key={g.area} className="flex flex-col py-2">
-              <span className="px-4 py-1 text-[11px] font-bold tracking-[0.08em] text-muted uppercase">{g.area}</span>
-              {g.cams.map((c) => {
-                const s = liveStatus[c.id];
-                const on = c.id === activeCamId;
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => open(c.id)}
-                    aria-current={on ? 'true' : undefined}
-                    className={`flex cursor-pointer items-center gap-2.5 border-l-[3px] px-4 py-2 text-left transition-colors ${
-                      on ? 'border-lime bg-[#e9f4eb]' : 'border-transparent hover:bg-surface-2'
-                    }`}
-                  >
-                    <span aria-hidden className={`size-2 shrink-0 rounded-full ${DOT[liveHealth(s)]}`} />
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate text-[13px] font-semibold">{c.name}</span>
-                      <span className="truncate text-xs text-muted">{usecasesMap.get(c.useCase) ?? c.useCase}</span>
-                    </span>
-                    <span className="shrink-0 font-mono text-[11px] text-muted">
-                      {s && typeof s.fps === 'number' ? `${s.fps.toFixed(1)} fps` : '—'}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-          {groups.length === 0 && !camerasQuery.isLoading && (
-            <p className="px-4 py-6 text-sm text-muted">Tidak ada kamera yang cocok.</p>
-          )}
-        </nav>
-      </aside>
+    <>
+      <PageHeader
+        title="Live cameras"
+        subtitle={
+          camerasQuery.isLoading
+            ? 'Loading cameras…'
+            : `${cameras.length} cameras, ${online} reporting. Cameras with issues come first.`
+        }
+      />
 
-      {/* Tile wall */}
-      <section ref={wallRef} aria-label="Tayangan kamera" className="flex min-w-0 flex-1 flex-col gap-4 bg-bg px-4 pt-5 pb-8 sm:px-6">
-        <div className="hero-band flex flex-wrap items-center justify-between gap-3 overflow-hidden rounded-[20px] px-5 pt-5 pb-8 text-white sm:rounded-[22px] sm:px-6 sm:pt-6 sm:pb-[34px]">
-          <div className="flex flex-col gap-0.5">
-            <h1 className="text-[28px] font-extrabold tracking-tight">Live kamera</h1>
-            <span className="text-[13px] text-[#cfe3d4]">
-              {camerasQuery.isLoading
-                ? 'Memuat kamera…'
-                : `${cameras.length} kamera aktif · ${online} online · klik kamera untuk mode fokus`}
-            </span>
+      <div className="mb-5 flex flex-col gap-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap gap-2">
+            <Segmented
+              label="Show"
+              value={problemsOnly ? 'issues' : 'all'}
+              onChange={(v) => setProblemsOnly(v === 'issues')}
+              options={[
+                { value: 'all', label: `All ${cameras.length}` },
+                { value: 'issues', label: `Issues ${problemCount}` },
+              ]}
+            />
+            <Segmented
+              label="Filter area"
+              value={selectedArea}
+              onChange={setSelectedArea}
+              options={[{ value: 'ALL', label: 'All areas' }, ...areas.map((a) => ({ value: a, label: a }))]}
+            />
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div role="group" aria-label="Tata letak" className="flex gap-0.5 rounded-[10px] border border-line bg-surface p-[3px]">
-              {LAYOUTS.map((l) => (
-                <button
-                  key={l.id}
-                  type="button"
-                  aria-pressed={layout === l.id}
-                  onClick={() => setLayout(l.id)}
-                  className={`min-h-[34px] cursor-pointer rounded-lg px-[11px] text-[13px] transition-colors ${
-                    layout === l.id ? 'bg-lime font-bold text-forest-dark' : 'font-semibold text-ink hover:bg-surface-2'
-                  }`}
-                >
-                  {l.label}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={goFullscreen}
-              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#cfe0d8] bg-surface px-3 text-[13px] font-bold text-ink hover:bg-surface-2"
-            >
-              <Maximize aria-hidden className="size-3.5" /> Layar penuh
+            <label className="flex h-[42px] w-full items-center gap-2 rounded-xl border border-ink/[0.06] bg-white/[0.65] px-3 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25 sm:w-56">
+              <Search aria-hidden className="size-4 shrink-0 text-muted" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search cameras"
+                aria-label="Search cameras"
+                className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-ink outline-none placeholder:text-muted"
+              />
+            </label>
+            <Segmented label="Layout" value={layout} onChange={setLayout} options={LAYOUTS.map((l) => ({ value: l.id, label: l.label }))} />
+            <button type="button" onClick={goFullscreen} className={`${BTN_SECONDARY} min-h-[42px]`}>
+              <Maximize aria-hidden className="size-[18px]" /> Full screen
             </button>
           </div>
         </div>
 
-        {filteredCameras.length > 0 ? (
-          <div className={`grid gap-3 ${LAYOUTS.find((l) => l.id === layout)!.cls}`}>
-            {filteredCameras.map((cam) => (
-              <LiveTile
-                key={cam.id}
-                camera={cam}
-                status={liveStatus[cam.id]}
-                usecaseLabel={usecasesMap.get(cam.useCase)}
-                onClick={() => open(cam.id)}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="rounded-2xl border border-line bg-surface py-16 text-center text-sm font-semibold text-muted">
-            {camerasQuery.isLoading
-              ? 'Memuat daftar kamera…'
-              : problemsOnly
-                ? 'Tidak ada kamera bermasalah saat ini.'
-                : 'Tidak ada kamera aktif yang cocok dengan pencarian.'}
-          </div>
-        )}
-      </section>
+        <InfoNote>Cameras with issues always come first with a coloured frame. Click a camera for focus mode.</InfoNote>
 
-    </div>
+        <section ref={wallRef} aria-label="Camera feeds" className="min-w-0">
+          {sortedCameras.length > 0 ? (
+            <div className={`grid gap-3.5 ${LAYOUTS.find((l) => l.id === layout)!.cls}`}>
+              {sortedCameras.map((cam) => (
+                <LiveTile
+                  key={cam.id}
+                  camera={cam}
+                  status={liveStatus[cam.id]}
+                  usecaseLabel={ucLabel(cam)}
+                  onClick={() => open(cam.id)}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className={`${GLASS_SURFACE} rounded-3xl py-16 text-center text-sm font-semibold text-muted`}>
+              {camerasQuery.isLoading
+                ? 'Loading cameras…'
+                : problemsOnly
+                  ? 'No cameras with problems right now.'
+                  : 'No active cameras match your search.'}
+            </div>
+          )}
+        </section>
+      </div>
+    </>
   );
 }
 

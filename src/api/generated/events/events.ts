@@ -23,7 +23,7 @@ import type {
   ApiErrorBody,
   EventPageDto,
   EventsListParams
-} from '../zooVisionAPI.schemas';
+} from '../magniVisionAPI.schemas';
 
 import { apiFetch } from '../../http';
 

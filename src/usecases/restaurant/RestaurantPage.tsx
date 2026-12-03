@@ -25,10 +25,11 @@ import { OccupancyChart, AreaTabs } from "@/components/client";
 import { CsvLink } from "@/components/CsvLink";
 import { EvidenceButton } from "@/components/EvidenceButton";
 import { LivePausedBadge } from "@/components/LivePausedBadge";
-import { AreaNow, AreaSection, AREA_SUBTITLE, AREA_TITLE } from "@/components/area";
+import { AreaNow, AreaSection } from "@/components/area";
 import { fmtLocalTime, localDayRange, siteZoneLabel } from "@/lib/time";
 import { useToday } from "@/lib/useToday";
 import { fmtNum } from "@/lib/util";
+import { runsAnyOf, readUseCaseLive } from "@/lib/camera-usecases";
 
 const WARNING_CAPACITY = 60;
 const MAX_CAPACITY = 80;
@@ -83,9 +84,7 @@ export function RestaurantPage({ date: picked }: { date?: string }) {
 
   // Find restaurant cameras
   const restaurantCameras = useMemo(() => {
-    return (camerasQuery.data ?? []).filter(
-      (c) => c.useCase === "restaurant_counter" || c.useCase === "restaurant_table"
-    );
+    return (camerasQuery.data ?? []).filter((c) => runsAnyOf(c, ["restaurant_counter", "restaurant_table"]));
   }, [camerasQuery.data]);
 
   // Format occupancy chart data
@@ -145,9 +144,18 @@ export function RestaurantPage({ date: picked }: { date?: string }) {
     const list: Array<{ id: string; name: string; state: string; seatedAt?: string }> = [];
     for (const cam of restaurantCameras) {
       const status = liveStatus[cam.id];
-      const tables = (status?.live as { tables?: Record<string, { name?: string; state?: string; seatedAt?: string }> })?.tables;
-      if (tables && typeof tables === "object") {
-        for (const [tblId, tblData] of Object.entries(tables)) {
+      // v0.7+: live values per use case; `tables` is an array of {id, name, status, isOccupied} (older engines: a map).
+      type LiveTable = { id?: string; name?: string; state?: string; status?: string; isOccupied?: boolean; seatedAt?: string };
+      const raw =
+        readUseCaseLive<{ tables?: LiveTable[] | Record<string, LiveTable> }>(status, "restaurant_table")?.tables ??
+        readUseCaseLive<{ tables?: LiveTable[] | Record<string, LiveTable> }>(status, "restaurant_counter")?.tables;
+      const entries: [string, LiveTable][] = Array.isArray(raw)
+        ? raw.map((t, i) => [t.id ?? String(i), { ...t, state: t.state ?? (t.isOccupied ? "OCCUPIED" : t.status ?? "EMPTY") }])
+        : raw && typeof raw === "object"
+          ? Object.entries(raw)
+          : [];
+      if (entries.length) {
+        for (const [tblId, tblData] of entries) {
           list.push({
             id: tblId,
             name: tblData.name ?? tblId,
@@ -162,125 +170,125 @@ export function RestaurantPage({ date: picked }: { date?: string }) {
 
   return (
     <>
-      <PageHeader title={AREA_TITLE} subtitle={AREA_SUBTITLE} date={date}>
+      <PageHeader title="Food court" subtitle="Table occupancy and counter queues." date={date}>
         <CsvLink path="/api/v1/exports/events.csv" params={{ ...day, types: "capacity_alert" }} />
       </PageHeader>
 
       <AreaTabs />
 
-      {isToday && (
-        <AreaSection title="Sekarang" note={<LivePausedBadge />}>
-          <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
-            <AreaNow stacked useCases={["restaurant_counter", "restaurant_table"]} />
-            <Card title="Denah meja">
-              {liveTables.length === 0 ? (
-                <p className="text-sm text-muted">Belum ada data meja dari kamera.</p>
-              ) : (
-                <>
-                  <div className="mb-3 flex flex-wrap gap-4 text-xs font-semibold text-ink-2">
-                    <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-[3px] bg-forest" />Terisi</span>
-                    <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-[3px] border-[1.5px] border-lime bg-surface" />Kosong</span>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
-                    {liveTables.map((t) => {
-                      const isOccupied = t.state === "OCCUPIED" || t.state === "SEATED";
-                      return (
-                        <div
-                          key={t.id}
-                          className={`flex flex-col items-center rounded-[10px] px-2 py-2.5 text-center ${
-                            isOccupied ? "bg-forest text-white" : "border-[1.5px] border-lime bg-surface text-forest"
-                          }`}
-                        >
-                          <span className="text-[13px] font-extrabold">{t.name}</span>
-                          <span className={`text-[11px] font-semibold ${isOccupied ? "text-[#cfe3d4]" : "text-muted"}`}>
-                            {isOccupied ? "Terisi" : "Kosong"}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </>
-              )}
-            </Card>
-          </div>
-        </AreaSection>
-      )}
-
-      <AreaSection title={isToday ? "Hari ini" : `Tanggal ${date}`}>
+      <AreaSection title={isToday ? "Today" : `Date ${date}`}>
         <Tiles>
           <Tile
-            label="Puncak tamu"
+            label="Peak guests"
             icon={<Users aria-hidden />}
-            value={occupancyQuery.isLoading ? "…" : `${fmtNum(totals.peakGuests)} orang`}
-            sub={totals.peakTime !== "—" ? `pukul ${totals.peakTime} ${siteZoneLabel()}` : "belum ada kunjungan"}
+            value={occupancyQuery.isLoading ? "…" : `${fmtNum(totals.peakGuests)} people`}
+            sub={totals.peakTime !== "—" ? `at ${totals.peakTime} ${siteZoneLabel()}` : "no visits yet"}
           />
           <Tile
-            label="Durasi padat"
+            label="Busy time"
             icon={<Clock aria-hidden />}
-            value={busyMinutesQuery.isLoading ? "…" : `${fmtNum(totals.busyMinutes)} mnt`}
-            sub={`di atas ${WARNING_CAPACITY} tamu`}
+            value={busyMinutesQuery.isLoading ? "…" : `${fmtNum(totals.busyMinutes)} min`}
+            sub={`above ${WARNING_CAPACITY} guests`}
           />
           <Tile
-            label="Meja terlayani"
+            label="Tables served"
             icon={<Utensils aria-hidden />}
             value={tableSessionQuery.isLoading ? "…" : fmtNum(totals.tablesSeated)}
-            sub="sesi meja tercatat"
+            sub="table sessions recorded"
           />
           <Tile
-            label="Rata-rata makan"
+            label="Average meal"
             icon={<Clock aria-hidden />}
-            value={totals.avgStayMinutes > 0 ? `${totals.avgStayMinutes} mnt` : "—"}
-            sub="per sesi meja"
+            value={totals.avgStayMinutes > 0 ? `${totals.avgStayMinutes} min` : "—"}
+            sub="per table session"
           />
         </Tiles>
-
-        <div className="grid items-start gap-6 lg:grid-cols-3">
-          <Card
-            title="Kurva okupansi"
-            subtitle={`Puncak per 5 menit · batas peringatan ${WARNING_CAPACITY}, maksimal ${MAX_CAPACITY} tamu`}
-            className="lg:col-span-2"
-          >
-            {chartData.length > 0 ? (
-              <OccupancyChart data={chartData} warning={WARNING_CAPACITY} max={MAX_CAPACITY} />
-            ) : (
-              <div className="py-16 text-center text-sm text-muted">Tidak ada data okupansi pada tanggal {date}.</div>
-            )}
-          </Card>
-
-          <Card
-            title="Peringatan kapasitas"
-            subtitle={listQuery.data?.nextCursor ? `${LIST_LIMIT} peringatan terbaru` : undefined}
-            actions={
-              <Link href="/events" className="text-[13px] font-bold text-forest hover:underline">
-                Semua →
-              </Link>
-            }
-          >
-            <Table
-              head={["Waktu", "Severity", "Bukti"]}
-              rows={(listQuery.data?.rows ?? []).map((e) => [
-                fmtLocalTime(e.time),
-                <SeverityBadge key="sev" severity={e.severity} />,
-                <EvidenceButton
-                  key="ev"
-                  snapshotUrl={e.snapshotUrl}
-                  clipUrl={e.clipUrl}
-                  eventId={e.id}
-                  evidence={e.evidence}
-                  title={`${e.cameraName ?? e.cameraId ?? "Resto"} · ${date} ${fmtLocalTime(e.time)} ${siteZoneLabel()}`}
-                />,
-              ])}
-              empty={
-                listQuery.isLoading
-                  ? "Memuat peringatan…"
-                  : (listQuery.data?.rows ?? []).length === 0
-                    ? `Tidak ada peringatan kapasitas pada ${date}.`
-                    : undefined
-              }
-            />
-          </Card>
-        </div>
       </AreaSection>
+
+      <div className="mb-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        {isToday && (
+        <Card title="Table map">
+          {liveTables.length === 0 ? (
+            <p className="text-sm text-muted">No table data from the cameras yet.</p>
+          ) : (
+            <>
+              <div className="mb-3 flex flex-wrap gap-4 text-xs font-semibold text-ink-2">
+                <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-[3px] bg-accent" />Taken</span>
+                <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-[3px] border border-line bg-white" />Free</span>
+              </div>
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+                {liveTables.map((t) => {
+                  const isOccupied = t.state === "OCCUPIED" || t.state === "SEATED";
+                  return (
+                    <div
+                      key={t.id}
+                      className={`flex aspect-square flex-col items-center justify-center rounded-xl px-1 text-center ${
+                        isOccupied ? "bg-accent text-white shadow-[0_6px_14px_rgba(110,86,207,0.25)]" : "border border-line bg-white text-ink"
+                      }`}
+                    >
+                      <span className="text-[13px] font-extrabold">{t.name}</span>
+                      <span className={`text-[11px] font-semibold ${isOccupied ? "text-[#d9dbe8]" : "text-muted"}`}>
+                        {isOccupied ? "Taken" : "Free"}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </Card>
+        )}
+        <Card
+          title="Occupancy"
+          subtitle={`Peak per 5 minutes · warning at ${WARNING_CAPACITY}, capacity ${MAX_CAPACITY} guests`}
+        >
+          {chartData.length > 0 ? (
+            <OccupancyChart data={chartData} warning={WARNING_CAPACITY} max={MAX_CAPACITY} />
+          ) : (
+            <div className="py-16 text-center text-sm text-muted">No occupancy data on {date}.</div>
+          )}
+        </Card>
+      </div>
+
+      <div className="mb-5 grid items-start gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <Card
+          title="Capacity alerts"
+          subtitle={listQuery.data?.nextCursor ? `Latest ${LIST_LIMIT} alerts` : undefined}
+          actions={
+            <Link href="/events" className="text-sm font-extrabold text-accent hover:underline">
+              All events
+            </Link>
+          }
+        >
+          <Table
+            head={["Time", "Severity", "Evidence"]}
+            rows={(listQuery.data?.rows ?? []).map((e) => [
+              fmtLocalTime(e.time),
+              <SeverityBadge key="sev" severity={e.severity} />,
+              <EvidenceButton
+                key="ev"
+                snapshotUrl={e.snapshotUrl}
+                clipUrl={e.clipUrl}
+                eventId={e.id}
+                evidence={e.evidence}
+                title={`${e.cameraName ?? e.cameraId ?? "Resto"} · ${date} ${fmtLocalTime(e.time)} ${siteZoneLabel()}`}
+              />,
+            ])}
+            empty={
+              listQuery.isLoading
+                ? "Loading alerts…"
+                : (listQuery.data?.rows ?? []).length === 0
+                  ? `No capacity alerts on ${date}.`
+                  : undefined
+            }
+          />
+        </Card>
+        {isToday && (
+          <Card title="Now" actions={<LivePausedBadge />}>
+            <AreaNow stacked useCases={["restaurant_counter", "restaurant_table"]} />
+          </Card>
+        )}
+      </div>
     </>
   );
 }

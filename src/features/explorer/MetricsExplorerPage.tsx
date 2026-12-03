@@ -28,7 +28,7 @@ import { CsvLink } from "@/components/CsvLink";
 import { fmtLocalTime, localDayRange } from "@/lib/time";
 import { useToday } from "@/lib/useToday";
 import { fmtNum } from "@/lib/util";
-import type { Bucket } from "@/api/generated/zooVisionAPI.schemas";
+import type { Bucket } from "@/api/generated/magniVisionAPI.schemas";
 
 export function MetricsExplorerPage() {
   const today = useToday();
@@ -120,8 +120,8 @@ export function MetricsExplorerPage() {
   return (
     <>
       <PageHeader
-        title="Analitik"
-        subtitle="Grafik deret waktu metrik dengan resolusi 5 menit, 15 menit, jam, atau hari."
+        title="Analytics"
+        subtitle="Explore durations and trends across all cameras."
         date={pickedDate}
       >
         <CsvLink
@@ -139,16 +139,16 @@ export function MetricsExplorerPage() {
       <AnalyticsTabs />
 
       {/* Dynamic Pickers Toolbar */}
-      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-5 grid rounded-3xl border border-white/80 bg-white/[0.66] p-[18px] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_12px_32px_rgba(27,26,46,0.06)] items-end grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {/* Metric Picker */}
         <div>
-          <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2 mb-1">
-            Pilih Metrik Analitik
+          <label className="mb-1.5 block text-[13px] font-extrabold text-ink">
+            Metric
           </label>
           <select
             value={activeMetric?.name ?? ""}
             onChange={(e) => setSelectedMetricName(e.target.value)}
-            className="w-full rounded-[10px] border border-[#cfe0d8] bg-surface py-2.5 px-3 text-[13px] font-medium text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-lime/40"
+            className="w-full rounded-xl border border-ink/10 bg-white py-2.5 px-3 text-[13px] font-medium text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
           >
             {allMetrics.map((m) => (
               <option key={m.name} value={m.name}>
@@ -160,15 +160,15 @@ export function MetricsExplorerPage() {
 
         {/* Camera Filter */}
         <div>
-          <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2 mb-1">
-            Kamera CCTV
+          <label className="mb-1.5 block text-[13px] font-extrabold text-ink">
+            Camera
           </label>
           <select
             value={selectedCamera}
             onChange={(e) => setSelectedCamera(e.target.value)}
-            className="w-full rounded-[10px] border border-[#cfe0d8] bg-surface py-2.5 px-3 text-[13px] font-medium text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-lime/40"
+            className="w-full rounded-xl border border-ink/10 bg-white py-2.5 px-3 text-[13px] font-medium text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
           >
-            <option value="ALL">Semua Kamera Relevan</option>
+            <option value="ALL">All relevant cameras</option>
             {cameras.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name} ({c.id})
@@ -179,44 +179,44 @@ export function MetricsExplorerPage() {
 
         {/* Bucket Resolution */}
         <div>
-          <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2 mb-1">
-            Resolusi Bucket Waktu
+          <label className="mb-1.5 block text-[13px] font-extrabold text-ink">
+            Time bucket
           </label>
           <select
             value={selectedBucket}
             onChange={(e) => setSelectedBucket(e.target.value as Bucket)}
-            className="w-full rounded-[10px] border border-[#cfe0d8] bg-surface py-2.5 px-3 text-[13px] font-medium text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-lime/40"
+            className="w-full rounded-xl border border-ink/10 bg-white py-2.5 px-3 text-[13px] font-medium text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
           >
-            <option value="5m">5 Menit (5m)</option>
-            <option value="15m">15 Menit (15m)</option>
-            <option value="hour">1 Jam (hour)</option>
-            <option value="day">1 Hari (day)</option>
+            <option value="5m">5 minutes (5m)</option>
+            <option value="15m">15 minutes (15m)</option>
+            <option value="hour">1 hour (hour)</option>
+            <option value="day">1 day (day)</option>
           </select>
         </div>
 
         {/* Aggregation Mode */}
         <div>
-          <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2 mb-1">
-            Mode Agregasi Nilai
+          <label className="mb-1.5 block text-[13px] font-extrabold text-ink">
+            Aggregation
           </label>
           <div className="flex gap-2">
             <select
               value={aggMode}
               onChange={(e) => setAggMode(e.target.value as "avg" | "max" | "min" | "above")}
-              className="w-full rounded-[10px] border border-[#cfe0d8] bg-surface py-2.5 px-3 text-[13px] font-medium text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-lime/40"
+              className="w-full rounded-xl border border-ink/10 bg-white py-2.5 px-3 text-[13px] font-medium text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
             >
-              <option value="max">Maksimum (max)</option>
-              <option value="avg">Rata-Rata (avg)</option>
+              <option value="max">Maximum (max)</option>
+              <option value="avg">Average (avg)</option>
               <option value="min">Minimum (min)</option>
-              <option value="above">Durasi di Atas Ambang (above)</option>
+              <option value="above">Time above threshold (above)</option>
             </select>
             {aggMode === "above" && (
               <input
                 type="number"
                 value={aboveThreshold}
                 onChange={(e) => setAboveThreshold(Number(e.target.value))}
-                placeholder="Ambang"
-                className="w-20 rounded-[10px] border border-[#cfe0d8] bg-surface px-2 text-[13px] font-medium text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-lime/40"
+                placeholder="Threshold"
+                className="w-20 rounded-xl border border-ink/10 bg-white px-2 text-[13px] font-medium text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               />
             )}
           </div>
@@ -225,32 +225,32 @@ export function MetricsExplorerPage() {
 
       <Tiles>
         <Tile
-          label="Nilai Tertinggi (Peak)"
+          label="Peak value"
           value={`${stats.max} ${activeMetric?.unit ?? ""}`}
-          sub="Nilai puncak dalam rentang hari ini"
+          sub="Highest value in today's range"
         />
         <Tile
-          label="Rata-Rata Terhitung"
+          label="Average"
           value={`${stats.avg} ${activeMetric?.unit ?? ""}`}
-          sub="Rata-rata dari seluruh bucket"
+          sub="Average across all buckets"
         />
         <Tile
-          label="Nilai Terendah"
+          label="Lowest value"
           value={`${stats.min} ${activeMetric?.unit ?? ""}`}
-          sub="Nilai minimum yang tercatat"
+          sub="Lowest value recorded"
         />
         <Tile
-          label="Total Titik Sampel"
-          value={`${stats.count} Sampel`}
-          sub={`Interval agregasi ${selectedBucket}`}
+          label="Sample points"
+          value={`${stats.count} samples`}
+          sub={`Aggregated per ${selectedBucket}`}
         />
       </Tiles>
 
       {/* Chart */}
       <div className="mb-6">
         <Card
-          title={`Grafik Deret Waktu: ${activeMetric?.label ?? selectedMetricName}`}
-          subtitle={`Satuan: ${activeMetric?.unit ?? ""} · Agregasi: ${aggMode.toUpperCase()}`}
+          title={`Time series: ${activeMetric?.label ?? selectedMetricName}`}
+          subtitle={`Unit: ${activeMetric?.unit ?? ""} · Aggregation: ${aggMode.toUpperCase()}`}
         >
           {chartData.length > 0 ? (
             <div className="h-72">
@@ -258,8 +258,8 @@ export function MetricsExplorerPage() {
                 <AreaChart data={chartData} margin={{ top: 10, right: 10, bottom: 0, left: -10 }}>
                   <defs>
                     <linearGradient id="metricGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#8dc440" stopOpacity={0.4} />
-                      <stop offset="95%" stopColor="#0f542f" stopOpacity={0.02} />
+                      <stop offset="5%" stopColor="#c3b5f5" stopOpacity={0.4} />
+                      <stop offset="95%" stopColor="#6e56cf" stopOpacity={0.02} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid vertical={false} stroke="var(--grid)" strokeDasharray="3 3" />
@@ -267,19 +267,19 @@ export function MetricsExplorerPage() {
                   <YAxis tick={{ fontSize: 11, fill: "var(--muted)" }} allowDecimals={false} />
                   <Tooltip
                     contentStyle={{
-                      background: "#0f542f",
-                      border: "1px solid rgba(130, 187, 58, 0.4)",
+                      background: "#6e56cf",
+                      border: "1px solid rgba(195, 181, 245, 0.4)",
                       borderRadius: 14,
                       fontSize: 12,
                       color: "#ffffff",
                     }}
-                    labelStyle={{ color: "#8dc440", fontWeight: "bold" }}
-                    formatter={(v) => [`${v} ${activeMetric?.unit ?? ""}`, activeMetric?.label ?? "Nilai"]}
+                    labelStyle={{ color: "#c3b5f5", fontWeight: "bold" }}
+                    formatter={(v) => [`${v} ${activeMetric?.unit ?? ""}`, activeMetric?.label ?? "Value"]}
                   />
                   <Area
                     type="monotone"
                     dataKey="value"
-                    stroke="#0f542f"
+                    stroke="#6e56cf"
                     strokeWidth={2.5}
                     fill="url(#metricGrad)"
                   />
@@ -288,7 +288,7 @@ export function MetricsExplorerPage() {
             </div>
           ) : (
             <div className="py-16 text-center text-xs font-bold text-muted">
-              Tidak ada data metrik pada tanggal {pickedDate}.
+              No metric data on {pickedDate}.
             </div>
           )}
         </Card>
@@ -296,14 +296,14 @@ export function MetricsExplorerPage() {
 
       {/* Table rows */}
       <Card
-        title="Tabel Rincian Sampel Bucket Metrik"
-        subtitle={`Menampilkan ${rows.length} baris rekaman deret waktu`}
+        title="Metric samples"
+        subtitle={`Showing ${rows.length} time series rows`}
       >
         <Table
-          head={["Waktu Bucket Mulai", "Kamera CCTV", "Nilai Terhitung", "Satuan"]}
+          head={["Bucket start", "Camera", "Value", "Unit"]}
           rows={rows.map((r) => [
             fmtLocalTime(r.bucketStart),
-            r.cameraId ?? "Semua Kamera",
+            r.cameraId ?? "All cameras",
             <span key="val" className="font-mono text-xs font-black text-forest">
               {r.value ?? 0}
             </span>,
@@ -311,9 +311,9 @@ export function MetricsExplorerPage() {
           ])}
           empty={
             seriesQuery.isLoading
-              ? "Memuat deret waktu..."
+              ? "Loading time series…"
               : rows.length === 0
-              ? "Tidak ada data metrik."
+              ? "No metric data."
               : undefined
           }
         />

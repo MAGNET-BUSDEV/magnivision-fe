@@ -9,15 +9,15 @@ import { PageHeader, Card, Table } from "@/components/ui";
 import { CsvLink } from "@/components/CsvLink";
 import { fmtLocalTime, localDayRange } from "@/lib/time";
 import { useToday } from "@/lib/useToday";
-import type { LoginResult, LoginRowDto } from "@/api/generated/zooVisionAPI.schemas";
+import type { LoginResult, LoginRowDto } from "@/api/generated/magniVisionAPI.schemas";
 
 const RESULT_LABELS: Record<LoginResult, { label: string; badgeCls: string }> = {
-  SUCCESS: { label: "Berhasil", badgeCls: "bg-good-bg text-good border-good/25" },
-  WRONG_PASSWORD: { label: "Kata Sandi Salah", badgeCls: "bg-crit-bg text-crit-ink border-crit/25" },
-  DISABLED: { label: "Akun Dinonaktifkan", badgeCls: "bg-off-bg text-muted border-line" },
-  LOCKED: { label: "Akun Terkunci (5x Salah)", badgeCls: "bg-crit-bg text-crit-ink border-crit/25" },
-  RATE_LIMITED: { label: "Dibatasi (Rate Limit)", badgeCls: "bg-warn-bg text-gold-ink border-warn/25" },
-  LOGOUT: { label: "Keluar (Logout)", badgeCls: "bg-off-bg text-ink-2 border-line" },
+  SUCCESS: { label: "Success", badgeCls: "bg-good-bg text-good border-good/25" },
+  WRONG_PASSWORD: { label: "Wrong password", badgeCls: "bg-crit-bg text-crit-ink border-crit/25" },
+  DISABLED: { label: "Account disabled", badgeCls: "bg-off-bg text-muted border-line" },
+  LOCKED: { label: "Account locked (5 wrong tries)", badgeCls: "bg-crit-bg text-crit-ink border-crit/25" },
+  RATE_LIMITED: { label: "Rate limited", badgeCls: "bg-warn-bg text-gold-ink border-warn/25" },
+  LOGOUT: { label: "Signed out", badgeCls: "bg-off-bg text-ink-2 border-line" },
 };
 
 export function LoginsPage({ date: picked }: { date?: string } = {}) {
@@ -82,8 +82,8 @@ export function LoginsPage({ date: picked }: { date?: string } = {}) {
   return (
     <RequireRole min="MANAGER">
       <PageHeader
-        title="Log sistem"
-        subtitle="Percobaan masuk, keberhasilan, dan penguncian akun."
+        title="System log"
+        subtitle="Change history, sign-ins and engine reports."
         date={pickedDate}
       >
         <CsvLink
@@ -99,15 +99,15 @@ export function LoginsPage({ date: picked }: { date?: string } = {}) {
       <SystemLogTabs />
 
       {/* Filter toolbar */}
-      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="mb-5 grid rounded-3xl border border-white/80 bg-white/[0.66] p-[18px] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_12px_32px_rgba(27,26,46,0.06)] items-end grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="relative">
           <Search className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" />
           <input
             type="text"
             value={usernameSearch}
             onChange={(e) => handleFilterChange(setUsernameSearch, e.target.value)}
-            placeholder="Cari berdasarkan username..."
-            className="w-full rounded-2xl border border-line bg-surface py-2.5 pl-10 pr-4 text-xs font-semibold text-ink focus:border-lime focus:outline-none"
+            placeholder="Search by username…"
+            className="w-full min-h-11 rounded-xl border border-ink/10 bg-white py-2.5 pl-10 pr-4 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
           />
         </div>
 
@@ -115,30 +115,30 @@ export function LoginsPage({ date: picked }: { date?: string } = {}) {
           <select
             value={resultFilter}
             onChange={(e) => handleFilterChange(setResultFilter, e.target.value)}
-            className="w-full appearance-none rounded-2xl border border-line bg-surface py-2.5 px-4 text-xs font-semibold text-ink focus:border-lime focus:outline-none"
+            className="w-full appearance-none min-h-11 rounded-xl border border-ink/10 bg-white py-2.5 px-4 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
           >
-            <option value="ALL">Semua Hasil Autentikasi</option>
-            <option value="SUCCESS">Berhasil (SUCCESS)</option>
-            <option value="WRONG_PASSWORD">Kata Sandi Salah (WRONG_PASSWORD)</option>
-            <option value="LOCKED">Akun Terkunci (LOCKED)</option>
-            <option value="DISABLED">Akun Dinonaktifkan (DISABLED)</option>
-            <option value="RATE_LIMITED">Dibatasi (RATE_LIMITED)</option>
-            <option value="LOGOUT">Keluar (LOGOUT)</option>
+            <option value="ALL">All results</option>
+            <option value="SUCCESS">Success (SUCCESS)</option>
+            <option value="WRONG_PASSWORD">Wrong password (WRONG_PASSWORD)</option>
+            <option value="LOCKED">Account locked (LOCKED)</option>
+            <option value="DISABLED">Account disabled (DISABLED)</option>
+            <option value="RATE_LIMITED">Rate limited (RATE_LIMITED)</option>
+            <option value="LOGOUT">Signed out (LOGOUT)</option>
           </select>
         </div>
       </div>
 
       <Card
-        title={`Log Aktivitas Sesi (${rows.length} Baris)`}
-        subtitle="Mencatat seluruh percobaan akses masuk dan alamat IP pengakses"
+        title={`Sign-in activity (${rows.length})`}
+        subtitle="Every sign-in attempt and the IP address it came from"
       >
         <Table
           head={[
-            "Waktu",
-            "Username yang Diketik",
-            "Hasil Autentikasi",
-            "Alamat IP Klien",
-            "Perangkat / User-Agent",
+            "Time",
+            "Username entered",
+            "Result",
+            "Client IP",
+            "Device / user agent",
           ]}
           rows={rows.map((r) => {
             const meta = RESULT_LABELS[r.result] ?? {
@@ -178,9 +178,9 @@ export function LoginsPage({ date: picked }: { date?: string } = {}) {
           })}
           empty={
             loginsQuery.isLoading
-              ? "Memuat riwayat login..."
+              ? "Loading login history…"
               : rows.length === 0
-              ? `Tidak ada log login yang cocok pada tanggal ${pickedDate}.`
+              ? `No matching sign-ins on ${pickedDate}.`
               : undefined
           }
         />
@@ -191,10 +191,10 @@ export function LoginsPage({ date: picked }: { date?: string } = {}) {
               type="button"
               disabled={loginsQuery.isFetching}
               onClick={handleLoadMore}
-              className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-5 py-2.5 text-xs font-extrabold text-forest shadow-sm transition hover:border-lime hover:bg-lime/10 disabled:opacity-50"
+              className="inline-flex items-center gap-2 min-h-11 rounded-xl border border-ink/10 bg-white/[0.72] px-[18px] text-sm font-extrabold text-ink transition hover:bg-white disabled:opacity-50"
             >
               <RefreshCw className={`size-3.5 ${loginsQuery.isFetching ? "animate-spin" : ""}`} />
-              Muat Halaman Berikutnya
+              Load next page
             </button>
           </div>
         )}

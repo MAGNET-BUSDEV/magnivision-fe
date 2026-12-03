@@ -4,8 +4,8 @@ import Link from "next/link";
 import { Clock, Hourglass, Ticket, Undo2 } from "lucide-react";
 import { useReportsEventStats } from "@/api/generated/reports/reports";
 import { useEventsList } from "@/api/generated/events/events";
-import { Card, Mono, PageHeader, Table, Tile, Tiles } from "@/components/ui";
-import { AreaNow, AreaSection, AREA_SUBTITLE, AREA_TITLE } from "@/components/area";
+import { Badge, Card, Mono, PageHeader, Table, Tile, Tiles } from "@/components/ui";
+import { AreaNow, AreaSection } from "@/components/area";
 import { HourlyBars, AreaTabs } from "@/components/client";
 import { CsvLink } from "@/components/CsvLink";
 import { EvidenceButton } from "@/components/EvidenceButton";
@@ -37,7 +37,7 @@ export function RidesPage({ date: picked }: { date?: string }) {
 
   return (
     <>
-      <PageHeader title={AREA_TITLE} subtitle={AREA_SUBTITLE} date={date}>
+      <PageHeader title="Rides" subtitle="Departures and returns counted at the ride station." date={date}>
         <CsvLink path="/api/v1/exports/events.csv" params={{ ...day, types: TYPE }} />
       </PageHeader>
 
@@ -45,83 +45,78 @@ export function RidesPage({ date: picked }: { date?: string }) {
 
       {error && (
         <div role="alert" className="mb-4 rounded-2xl border border-crit/25 bg-crit-bg px-4 py-2.5 text-xs font-bold text-crit-ink">
-          Gagal memuat data wahana: {error.message}
+          Couldn&apos;t load ride data: {error.message}
         </div>
       )}
 
-      {isToday && (
-        <AreaSection title="Sekarang">
-          <AreaNow useCases={["horse_riding"]} />
-        </AreaSection>
-      )}
-
-      <AreaSection title={isToday ? "Hari ini" : `Tanggal ${date}`}>
+      <AreaSection title={isToday ? "Today" : `Date ${date}`}>
       <Tiles>
-        <Tile label="Berangkat" icon={<Ticket aria-hidden />} value={value(view?.departures)} sub="kuda melintasi garis berangkat" />
-        <Tile label="Kembali" icon={<Undo2 aria-hidden />} value={value(view?.returns)} sub="selesai satu putaran" />
+        <Tile label="Departed" icon={<Ticket aria-hidden />} value={value(view?.departures)} sub="horses crossing the start line" />
+        <Tile label="Returned" icon={<Undo2 aria-hidden />} value={value(view?.returns)} sub="finished one round" />
         <Tile
-          label={isToday ? "Di lintasan" : "Selisih akhir hari"}
+          label={isToday ? "On the track" : "End-of-day difference"}
           icon={<Hourglass aria-hidden />}
           value={value(view?.onTrack)}
-          sub={isToday ? "berangkat − kembali" : "belum tercatat kembali saat tutup"}
+          sub={isToday ? "departed − returned" : "not recorded as returned at closing"}
         />
         <Tile
-          label="Jam tersibuk"
+          label="Busiest hour"
           icon={<Clock aria-hidden />}
           value={!view ? "…" : view.busiestHour ? `${view.busiestHour}:00 ${siteZoneLabel()}` : "—"}
           sub={
             view?.busiestHour
-              ? `${view.hourly.find((h) => h.hour === view.busiestHour)?.departures ?? 0} kali berangkat`
-              : "belum ada aktivitas"
+              ? `${view.hourly.find((h) => h.hour === view.busiestHour)?.departures ?? 0} departures`
+              : "no activity yet"
           }
         />
       </Tiles>
 
-      <div className="mb-6 grid items-start gap-6 lg:grid-cols-3">
-        <Card title="Aktivitas per jam" className="lg:col-span-2">
+      <div className="mb-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <Card title="Activity per hour">
           <HourlyBars
             data={view?.hourly ?? []}
             series={[
-              { key: "departures", label: "Berangkat" },
-              { key: "returns", label: "Kembali" },
+              { key: "departures", label: "Departed" },
+              { key: "returns", label: "Returned" },
             ]}
           />
         </Card>
-        <Card title="14 hari terakhir" subtitle="Untuk rekonsiliasi tiket">
+        <Card title="Last 14 days" subtitle="For ticket reconciliation">
           <Table
             maxH="max-h-64"
-            head={["Tanggal", "Berangkat", "Kembali"]}
+            head={["Date", "Departed", "Returned"]}
             align={["left", "right", "right"]}
             rows={(view?.days ?? []).map((r) => [
               <Link
                 key="d"
                 href={r.date === today ? "/rides" : `/rides?date=${r.date}`}
-                className={`font-bold transition-colors hover:text-lime-dark hover:underline ${r.date === date ? "font-extrabold text-forest" : "text-ink-2"}`}
+                className={`font-bold transition-colors hover:text-accent hover:underline ${r.date === date ? "font-extrabold text-accent" : "text-ink-2"}`}
               >
                 {r.date}
               </Link>,
               fmtNum(r.departures),
               fmtNum(r.returns),
             ])}
-            empty={view ? "Tidak ada data." : "Memuat…"}
+            empty={view ? "No data." : "Loading…"}
           />
         </Card>
       </div>
       </AreaSection>
 
-      <AreaSection title="Riwayat">
+      <AreaSection title="History">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
       <Card
-        title="Log lintasan"
-        subtitle={list.data?.nextCursor ? `Menampilkan ${LIST_LIMIT} lintasan terbaru` : "Diurutkan dari yang terbaru"}
+        title="Crossing log"
+        subtitle={list.data?.nextCursor ? `Showing the latest ${LIST_LIMIT} crossings` : "Newest first"}
       >
         <Table
-          head={["Waktu", "Arah", "Kamera", "Tracker", "Bukti"]}
+          head={["Time", "Direction", "Camera", "Tracker", "Evidence"]}
           rows={(list.data?.rows ?? []).map((e) => [
             fmtLocalTime(e.time),
             e.data.direction === "DEPARTURE" ? (
-              <span key="d" className="rounded-full bg-good-bg px-2 py-0.5 text-[11px] font-extrabold text-good">Berangkat</span>
+              <Badge key="d" tone="violet">Departed</Badge>
             ) : (
-              <span key="d" className="rounded-full bg-warn-bg px-2 py-0.5 text-[11px] font-extrabold text-gold-ink">Kembali</span>
+              <Badge key="d" tone="info">Returned</Badge>
             ),
             e.cameraName ?? e.cameraId ?? "—",
             <Mono key="t">{typeof e.data.trackerId === "number" ? e.data.trackerId : "—"}</Mono>,
@@ -131,12 +126,18 @@ export function RidesPage({ date: picked }: { date?: string }) {
               clipUrl={e.clipUrl}
               eventId={e.id}
               evidence={e.evidence}
-              title={`${e.cameraName ?? e.cameraId ?? "Kamera"} · ${date} ${fmtLocalTime(e.time)} ${siteZoneLabel()}`}
+              title={`${e.cameraName ?? e.cameraId ?? "Camera"} · ${date} ${fmtLocalTime(e.time)} ${siteZoneLabel()}`}
             />,
           ])}
-          empty={list.isPending ? "Memuat…" : `Tidak ada lintasan wahana kuda pada ${date}.`}
+          empty={list.isPending ? "Loading…" : `No horse ride crossings on ${date}.`}
         />
       </Card>
+      {isToday && (
+        <Card title="Now">
+          <AreaNow stacked useCases={["horse_riding"]} />
+        </Card>
+      )}
+      </div>
       </AreaSection>
     </>
   );

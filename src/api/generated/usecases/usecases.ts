@@ -22,7 +22,7 @@ import type {
 import type {
   ApiErrorBody,
   UseCaseDto
-} from '../zooVisionAPI.schemas';
+} from '../magniVisionAPI.schemas';
 
 import { apiFetch } from '../../http';
 

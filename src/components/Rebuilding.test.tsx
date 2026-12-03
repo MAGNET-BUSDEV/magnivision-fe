@@ -4,11 +4,11 @@ import { Rebuilding } from "./Rebuilding";
 
 describe("Rebuilding", () => {
   it("renders the title and rebuilding notice with task code", () => {
-    render(<Rebuilding title="Gerbang Kendaraan" task="T5" />);
+    render(<Rebuilding title="Vehicle gate" task="T5" />);
 
-    expect(screen.getByRole("heading", { name: "Gerbang Kendaraan" })).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Vehicle gate" })).toBeDefined();
     expect(
-      screen.getByText("Halaman ini sedang dipindahkan ke API baru (T5).")
+      screen.getByText("This page is moving to the new API (T5).")
     ).toBeDefined();
   });
 });

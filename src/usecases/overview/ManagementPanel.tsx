@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { useSystemLogAudit } from "@/api/generated/system-log/system-log";
-import type { CameraViewDto } from "@/api/generated/zooVisionAPI.schemas";
+import type { CameraViewDto } from "@/api/generated/magniVisionAPI.schemas";
 import type { CameraStatus } from "@/contract/web";
 import { Card } from "@/components/ui";
 import { fmtLocalTime } from "@/lib/time";
+import { cameraConfigState, configErrors, readUseCaseStatus } from "@/lib/camera-usecases";
 
 // MANAGER and up: configuration state of the cameras and today's changes. Only rendered for those roles, so
 // the audit request (MANAGER minimum) is never sent for a USER.
@@ -27,39 +28,40 @@ export function ManagementPanel({
   // Saved → applied: the engine reports the version it runs (appliedVersion) and any rejection (configError).
   const enabled = cameras.filter((c) => c.enabled);
   const reporting = enabled.filter((c) => liveStatus[c.id]);
-  const rejected = reporting.filter((c) => liveStatus[c.id]?.configError);
-  const pending = reporting.filter(
-    (c) => !liveStatus[c.id]?.configError && liveStatus[c.id]?.appliedVersion !== c.activeVersion,
-  );
+  const rejected = reporting.filter((c) => cameraConfigState(c, liveStatus[c.id]) === "rejected");
+  const pending = reporting.filter((c) => cameraConfigState(c, liveStatus[c.id]) === "waiting");
   const applied = reporting.length - rejected.length - pending.length;
   const unknown = enabled.length - reporting.length;
   const total = Math.max(enabled.length, 1);
 
   const segments = [
-    { n: applied, label: "diterapkan", cls: "bg-good" },
-    { n: pending.length, label: "menunggu engine", cls: "bg-s4" },
-    { n: rejected.length, label: "ditolak", cls: "bg-crit" },
-    { n: unknown, label: "tidak melapor", cls: "bg-surface-3" },
+    { n: applied, label: "applied", cls: "bg-good" },
+    { n: pending.length, label: "waiting for engine", cls: "bg-s4" },
+    { n: rejected.length, label: "rejected", cls: "bg-crit" },
+    { n: unknown, label: "not reporting", cls: "bg-surface-3" },
   ].filter((s) => s.n > 0);
 
   const problems = [
-    ...rejected.map((c) => ({ cam: c, tag: "Ditolak engine", cls: "bg-crit-bg text-crit-ink", note: liveStatus[c.id]?.configError ?? "" })),
+    ...rejected.map((c) => ({ cam: c, tag: "Rejected by engine", cls: "bg-crit-bg text-crit-ink", note: configErrors(liveStatus[c.id]).map(([uc, e]) => `${uc}: ${e}`).join(" · ") })),
     ...pending.map((c) => ({
       cam: c,
-      tag: "Menunggu engine",
+      tag: "Waiting for engine",
       cls: "bg-info-bg text-info",
-      note: `Tersimpan v${c.activeVersion}, engine menjalankan v${liveStatus[c.id]?.appliedVersion ?? "—"}`,
+      note: c.useCases
+        .filter((u) => u.enabled && readUseCaseStatus(liveStatus[c.id], u.useCase)?.appliedVersion !== u.activeVersion)
+        .map((u) => `${u.useCase}: saved v${u.activeVersion}, engine runs v${readUseCaseStatus(liveStatus[c.id], u.useCase)?.appliedVersion ?? "—"}`)
+        .join(" · "),
     })),
   ];
 
   return (
     <div className="mb-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(320px,1fr)]">
       <Card
-        title="Konfigurasi kamera"
-        subtitle={isToday ? "Status Tersimpan → Diterapkan dari laporan engine" : "Status saat ini (tidak tergantung tanggal)"}
+        title="Camera configuration"
+        subtitle={isToday ? "Saved → applied, from engine reports" : "Current status (not tied to the date)"}
         actions={
           <Link href="/config/cameras" className="inline-flex items-center gap-1 text-[13px] font-bold text-forest hover:underline">
-            Semua kamera <ArrowRight aria-hidden className="size-3.5" />
+            All cameras <ArrowRight aria-hidden className="size-3.5" />
           </Link>
         }
       >
@@ -77,7 +79,7 @@ export function ManagementPanel({
           ))}
         </div>
         {problems.length === 0 ? (
-          <p className="text-sm text-muted">Semua kamera yang melapor menjalankan konfigurasi terbaru.</p>
+          <p className="text-sm text-muted">Every reporting camera runs the latest configuration.</p>
         ) : (
           <div className="-mx-5 sm:-mx-[18px]">
             {problems.map((p) => (
@@ -91,7 +93,7 @@ export function ManagementPanel({
                   href={`/config/cameras/${encodeURIComponent(p.cam.id)}/zones`}
                   className="inline-flex h-[34px] items-center rounded-[9px] bg-forest px-3 text-[13px] font-bold text-white hover:bg-accent-hover"
                 >
-                  Buka zona
+                  Open zones
                 </Link>
               </div>
             ))}
@@ -100,19 +102,19 @@ export function ManagementPanel({
       </Card>
 
       <Card
-        title="Perubahan terbaru"
+        title="Latest changes"
         actions={
           <Link href="/system-log/audit" className="text-[13px] font-bold text-forest hover:underline">
-            Log →
+            Log
           </Link>
         }
       >
         {auditQuery.isLoading ? (
-          <p className="text-sm text-muted">Memuat log audit…</p>
+          <p className="text-sm text-muted">Loading audit log…</p>
         ) : auditQuery.isError ? (
-          <p className="text-sm text-muted">Log audit tidak dapat dimuat.</p>
+          <p className="text-sm text-muted">Couldn&apos;t load the audit log.</p>
         ) : audit.length === 0 ? (
-          <p className="text-sm text-muted">Belum ada perubahan pada tanggal ini.</p>
+          <p className="text-sm text-muted">No changes on this date.</p>
         ) : (
           <ul className="-mx-5 sm:-mx-[18px]">
             {audit.map((r) => (
@@ -126,7 +128,7 @@ export function ManagementPanel({
                   </span>
                 </span>
                 {r.auditCamera && (
-                  <span className="shrink-0 rounded-full bg-warn-bg px-2 py-0.5 text-[10px] font-extrabold text-gold-ink">Kamera audit</span>
+                  <span className="shrink-0 rounded-full bg-warn-bg px-2 py-0.5 text-[10px] font-extrabold text-gold-ink">Audit camera</span>
                 )}
               </li>
             ))}

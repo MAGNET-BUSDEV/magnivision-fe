@@ -15,7 +15,7 @@ export function LivePausedBadge() {
         className="inline-flex items-center gap-2 rounded-full border border-warn/40 bg-warn-bg px-3 py-1 text-xs font-bold text-gold-ink"
       >
         <span className="size-2 rounded-full bg-warn" />
-        Data live terhenti
+        Live data paused
       </div>
     );
   }
@@ -24,7 +24,7 @@ export function LivePausedBadge() {
     <div className="inline-flex items-center gap-2 rounded-full border border-good/20 bg-good-bg px-3 py-1 text-xs font-bold text-good">
       <span className={`size-2 rounded-full ${online ? "bg-good camera-pulse" : "bg-off"}`} />
       <span>
-        {online}/{all.length} kamera online
+        {online}/{all.length} cameras online
       </span>
     </div>
   );

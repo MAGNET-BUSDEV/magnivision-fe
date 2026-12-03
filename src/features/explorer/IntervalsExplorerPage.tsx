@@ -21,7 +21,7 @@ export function IntervalsExplorerPage({ date: picked }: { date?: string } = {}) 
   // Extract all available interval kinds from all use cases plus system
   const availableKinds = useMemo(() => {
     const list: Array<{ kind: string; label: string; useCase: string }> = [
-      { kind: "camera_offline", label: "Downtime Kamera (camera_offline)", useCase: "system" },
+      { kind: "camera_offline", label: "Camera downtime (camera_offline)", useCase: "system" },
     ];
     for (const uc of usecasesQuery.data ?? []) {
       for (const inv of uc.intervals ?? []) {
@@ -65,7 +65,7 @@ export function IntervalsExplorerPage({ date: picked }: { date?: string } = {}) 
   const cameraTimelineMap = useMemo(() => {
     const map = new Map<string, typeof intervals>();
     for (const inv of intervals) {
-      const cam = inv.cameraName ?? inv.cameraId ?? "Kamera Umum";
+      const cam = inv.cameraName ?? inv.cameraId ?? "General camera";
       const list = map.get(cam) ?? [];
       list.push(inv);
       map.set(cam, list);
@@ -78,8 +78,8 @@ export function IntervalsExplorerPage({ date: picked }: { date?: string } = {}) 
   return (
     <>
       <PageHeader
-        title="Analitik"
-        subtitle="Rentang durasi per kamera, misalnya kasir kosong atau sesi meja."
+        title="Analytics"
+        subtitle="Explore durations and trends across all cameras."
         date={pickedDate}
       >
         <CsvLink
@@ -97,15 +97,15 @@ export function IntervalsExplorerPage({ date: picked }: { date?: string } = {}) 
       <AnalyticsTabs />
 
       {/* Control bar */}
-      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="mb-5 grid rounded-3xl border border-white/80 bg-white/[0.66] p-[18px] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_12px_32px_rgba(27,26,46,0.06)] items-end grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="relative">
-          <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2 mb-1">
-            Pilih Jenis Interval (Kind)
+          <label className="mb-1.5 block text-[13px] font-extrabold text-ink">
+            Interval kind
           </label>
           <select
             value={selectedKind}
             onChange={(e) => setSelectedKind(e.target.value)}
-            className="w-full rounded-[10px] border border-[#cfe0d8] bg-surface py-2.5 px-4 text-[13px] font-medium text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-lime/40"
+            className="w-full rounded-xl border border-ink/10 bg-white py-2.5 px-4 text-[13px] font-medium text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
           >
             {availableKinds.map((k) => (
               <option key={k.kind} value={k.kind}>
@@ -116,15 +116,15 @@ export function IntervalsExplorerPage({ date: picked }: { date?: string } = {}) 
         </div>
 
         <div className="relative">
-          <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2 mb-1">
-            Filter Kamera CCTV
+          <label className="mb-1.5 block text-[13px] font-extrabold text-ink">
+            Camera
           </label>
           <select
             value={selectedCamera}
             onChange={(e) => setSelectedCamera(e.target.value)}
-            className="w-full rounded-[10px] border border-[#cfe0d8] bg-surface py-2.5 px-4 text-[13px] font-medium text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-lime/40"
+            className="w-full rounded-xl border border-ink/10 bg-white py-2.5 px-4 text-[13px] font-medium text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
           >
-            <option value="ALL">Semua Kamera CCTV</option>
+            <option value="ALL">All cameras</option>
             {cameras.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name} ({c.id})
@@ -137,8 +137,8 @@ export function IntervalsExplorerPage({ date: picked }: { date?: string } = {}) 
       {/* Visual Timeline Bar Chart per Camera */}
       <div className="mb-6">
         <Card
-          title={`Garis Waktu 24 Jam: ${selectedKind}`}
-          subtitle={`Distribusi horizontal durasi kejadian dalam rentang jam operasional (00:00 - 24:00 ${siteZoneLabel()})`}
+          title={`24-hour timeline: ${selectedKind}`}
+          subtitle={`Each interval across the day (00:00–24:00 ${siteZoneLabel()})`}
         >
           {cameraTimelineMap.size > 0 ? (
             <div className="space-y-4">
@@ -174,8 +174,8 @@ export function IntervalsExplorerPage({ date: picked }: { date?: string } = {}) 
                           key={inv.id}
                           style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
                           title={`${camName}: ${fmtLocalTime(inv.start)} - ${
-                            inv.end ? fmtLocalTime(inv.end) : "Sedang Berlangsung"
-                          } (${inv.durationSec ? `${inv.durationSec}s` : "Terbuka"})`}
+                            inv.end ? fmtLocalTime(inv.end) : "Ongoing"
+                          } (${inv.durationSec ? `${inv.durationSec}s` : "open"})`}
                           className={`absolute top-0 bottom-0 rounded-md transition hover:brightness-125 ${
                             isOpen ? "bg-warn animate-pulse" : "bg-forest"
                           }`}
@@ -188,7 +188,7 @@ export function IntervalsExplorerPage({ date: picked }: { date?: string } = {}) 
             </div>
           ) : (
             <div className="py-12 text-center text-xs font-bold text-muted">
-              Tidak ada interval {selectedKind} pada tanggal {pickedDate}.
+              No {selectedKind} intervals on {pickedDate}.
             </div>
           )}
         </Card>
@@ -196,17 +196,17 @@ export function IntervalsExplorerPage({ date: picked }: { date?: string } = {}) 
 
       {/* Interval Records Table */}
       <Card
-        title={`Rincian Rekaman Interval (${intervals.length} Interval)`}
-        subtitle="Daftar lengkap interval dengan durasi dan alasan penutupan"
+        title={`Intervals (${intervals.length})`}
+        subtitle="Every interval with its duration and why it closed"
       >
         <Table
           head={[
-            "Waktu Mulai",
-            "Waktu Selesai",
-            "Durasi",
-            "Kamera CCTV",
+            "Start",
+            "End",
+            "Duration",
+            "Camera",
             "Subject / Target",
-            "Status / Alasan Tutup",
+            "Status / close reason",
           ]}
           rows={intervals.map((inv) => [
             fmtLocalTime(inv.start),
@@ -214,7 +214,7 @@ export function IntervalsExplorerPage({ date: picked }: { date?: string } = {}) 
               fmtLocalTime(inv.end)
             ) : (
               <span key="open" className="font-bold text-gold-ink">
-                Sedang Berlangsung
+                Ongoing
               </span>
             ),
             inv.durationSec !== null && inv.durationSec !== undefined ? (
@@ -233,14 +233,14 @@ export function IntervalsExplorerPage({ date: picked }: { date?: string } = {}) 
               <span key="sub" className="text-muted text-xs">—</span>
             ),
             <span key="reason" className="text-xs font-semibold text-ink-2">
-              {inv.endReason || (inv.end ? "Normal" : "Terbuka")}
+              {inv.endReason || (inv.end ? "Normal" : "Open")}
             </span>,
           ])}
           empty={
             intervalsQuery.isLoading
-              ? "Memuat interval..."
+              ? "Loading intervals…"
               : intervals.length === 0
-              ? `Tidak ada interval yang ditemukan pada tanggal ${pickedDate}.`
+              ? `No intervals found on ${pickedDate}.`
               : undefined
           }
         />

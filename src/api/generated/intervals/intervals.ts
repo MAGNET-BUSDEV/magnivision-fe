@@ -23,7 +23,7 @@ import type {
   ApiErrorBody,
   IntervalPageDto,
   IntervalsListParams
-} from '../zooVisionAPI.schemas';
+} from '../magniVisionAPI.schemas';
 
 import { apiFetch } from '../../http';
 

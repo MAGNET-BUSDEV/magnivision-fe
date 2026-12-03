@@ -9,10 +9,10 @@ export function CsvLink({ path, params }: { path: string; params: Record<string,
   return (
     <a
       href={`${path}?${qs}`}
-      className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-white/30 bg-transparent px-3.5 text-[13px] font-bold text-white hover:bg-white/10 transition-colors"
+      className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-ink/10 bg-white/[0.72] px-[18px] text-sm font-extrabold whitespace-nowrap text-ink transition-colors hover:bg-white"
     >
-      <Download aria-hidden className="size-3.5" />
-      Unduh CSV
+      <Download aria-hidden className="size-[18px]" />
+      Export CSV
     </a>
   );
 }

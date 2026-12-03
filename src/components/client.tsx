@@ -3,13 +3,18 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+import { useUsecasesList } from "@/api/generated/usecases/usecases";
+import { useMe } from "@/auth/AuthProvider";
+import { roleAtLeast, type Role } from "@/auth/roles";
+import { CUSTOM_REPORTS, reportHref } from "@/usecases/report-routes";
 import {
   Area,
   AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -45,7 +50,15 @@ export function NavLinks() {
 
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
-// Day picker that keeps the other query params (filters) in the URL.
+const fmtPillDate = (d: string, today: string) => {
+  const label = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
+    new Date(`${d}T00:00:00Z`),
+  );
+  return d === today ? `Today, ${label}` : label;
+};
+
+// Day picker that keeps the other query params (filters) in the URL: a glass pill with the date,
+// the native date input laid over it, and small previous/next day buttons.
 export function DatePicker({ date, today }: { date: string; today: string }) {
   const router = useRouter();
   const path = usePathname();
@@ -57,36 +70,44 @@ export function DatePicker({ date, today }: { date: string; today: string }) {
     const qs = p.toString();
     return qs ? `${path}?${qs}` : path;
   };
-  // Sits on the dark page hero band.
-  const btn = "grid size-9 place-items-center rounded-[10px] border border-white/25 bg-white/10 text-white hover:bg-white/20 transition-colors";
+  const arrow = "grid size-9 place-items-center rounded-[10px] text-ink-2 transition-colors hover:bg-white hover:text-accent";
   return (
-    <div className="flex items-center gap-1.5">
-      <Link href={href(addDays(date, -1))} className={btn} aria-label="Hari sebelumnya">
+    <div className="inline-flex h-11 items-center gap-0.5 rounded-[14px] border border-white/80 bg-white/[0.66] px-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_12px_32px_rgba(27,26,46,0.06)]">
+      <Link href={href(addDays(date, -1))} className={arrow} aria-label="Previous day">
         <ChevronLeft aria-hidden className="size-4" />
       </Link>
-      <input
-        type="date"
-        aria-label="Tanggal"
-        value={date}
-        max={today}
-        onChange={(e) => e.target.value && router.push(href(e.target.value))}
-        className="h-9 rounded-[10px] border border-white/25 bg-white px-3 text-[13px] font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-lime"
-      />
+      <label className="relative inline-flex h-9 cursor-pointer items-center gap-2 rounded-[10px] px-2 text-sm font-bold text-ink hover:bg-white">
+        <CalendarDays aria-hidden className="size-[18px] text-ink-2" />
+        <span className="whitespace-nowrap">{fmtPillDate(date, today)}</span>
+        <ChevronDown aria-hidden className="size-4 text-muted" />
+        <input
+          type="date"
+          aria-label="Date"
+          value={date}
+          max={today}
+          onChange={(e) => e.target.value && router.push(href(e.target.value))}
+          onClick={(e) => {
+            try {
+              (e.currentTarget as HTMLInputElement).showPicker?.();
+            } catch {
+              // the native picker may refuse; typing still works
+            }
+          }}
+          className="absolute inset-0 cursor-pointer opacity-0"
+        />
+      </label>
       {date < today ? (
-        <Link href={href(addDays(date, 1))} className={btn} aria-label="Hari berikutnya">
+        <Link href={href(addDays(date, 1))} className={arrow} aria-label="Next day">
           <ChevronRight aria-hidden className="size-4" />
         </Link>
       ) : (
-        <span className={`${btn} opacity-40 cursor-not-allowed`} aria-hidden>
+        <span className={`${arrow} cursor-not-allowed opacity-35 hover:bg-transparent`} aria-hidden>
           <ChevronRight className="size-4" />
         </span>
       )}
       {date !== today && (
-        <Link
-          href={href(today)}
-          className="h-9 rounded-[10px] bg-lime px-3.5 text-[13px] leading-9 font-bold text-forest-dark hover:bg-lime-2 transition-colors"
-        >
-          Hari ini
+        <Link href={href(today)} className="h-9 rounded-[10px] bg-accent px-3 text-[13px] leading-9 font-extrabold text-white hover:bg-accent-hover">
+          Today
         </Link>
       )}
     </div>
@@ -96,17 +117,17 @@ export function DatePicker({ date, today }: { date: string; today: string }) {
 const axis = { fontSize: 11, fill: "var(--muted)", fontWeight: 500 };
 const tooltipStyle = {
   contentStyle: {
-    background: "#004422",
-    border: "1px solid rgba(140, 198, 63, 0.35)",
+    background: "#1b1a2e",
+    border: "1px solid rgba(195, 181, 245, 0.35)",
     borderRadius: 12,
     fontSize: 12,
     color: "#ffffff",
     boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.3)",
     padding: "8px 12px",
   },
-  labelStyle: { color: "#8dc440", fontWeight: "bold", marginBottom: "4px" },
+  labelStyle: { color: "#c3b5f5", fontWeight: "bold", marginBottom: "4px" },
   itemStyle: { color: "#ffffff", fontSize: "11px", fontWeight: "bold" },
-  cursor: { fill: "rgba(140, 198, 63, 0.08)" },
+  cursor: { fill: "rgba(110, 86, 207, 0.08)" },
 };
 
 function Legend({ series }: { series: { label: string; color: string }[] }) {
@@ -123,9 +144,10 @@ function Legend({ series }: { series: { label: string; color: string }[] }) {
   );
 }
 
-// Fixed categorical order with official Taman Safari brand colors
-const SERIES_COLORS = ["#0f542f", "#8dc440", "#faa61a", "#27519f"];
+// Fixed categorical order in Magnivision colors
+const SERIES_COLORS = ["#6e56cf", "#93b4f5", "#f5a524", "#2563eb"];
 
+// Soft rounded bars without grid lines (mockup style). With one series the busiest hour is drawn in solid violet.
 export function HourlyBars({
   data,
   series,
@@ -136,21 +158,38 @@ export function HourlyBars({
   unit?: string;
 }) {
   const s = series.map((x, i) => ({ ...x, color: x.color ?? SERIES_COLORS[i % SERIES_COLORS.length] }));
+  const single = s.length === 1 ? s[0] : null;
+  let peakIdx = -1;
+  if (single) {
+    let best = 0;
+    data.forEach((row, i) => {
+      const v = Number(row[single.key] ?? 0);
+      if (v > best) {
+        best = v;
+        peakIdx = i;
+      }
+    });
+  }
   return (
     <div>
       <Legend series={s} />
       <div className="h-64">
         <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 320, height: 256 }}>
-          <BarChart data={data} barGap={3} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
-            <CartesianGrid vertical={false} stroke="var(--grid)" strokeDasharray="3 3" />
+          <BarChart data={data} barGap={3} margin={{ top: 8, right: 4, bottom: 0, left: 4 }}>
+            <defs>
+              <linearGradient id="mvPeak" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#b3a2f2" />
+                <stop offset="100%" stopColor="#6e56cf" />
+              </linearGradient>
+            </defs>
             <XAxis
               dataKey="hour"
-              tick={axis}
+              tick={{ ...axis, fontWeight: 700 }}
               tickLine={false}
-              axisLine={{ stroke: "var(--axis)" }}
-              tickFormatter={(h) => `${h}:00`}
+              axisLine={false}
+              tickFormatter={(h) => String(h).padStart(2, "0")}
             />
-            <YAxis tick={axis} tickLine={false} axisLine={false} allowDecimals={false} />
+            <YAxis hide allowDecimals={false} />
             <Tooltip
               {...tooltipStyle}
               labelFormatter={(h) => `${h}:00–${h}:59 ${siteZoneLabel()}`}
@@ -161,11 +200,13 @@ export function HourlyBars({
                 key={x.key}
                 dataKey={x.key}
                 name={x.label}
-                fill={x.color}
-                maxBarSize={28}
-                radius={[5, 5, 0, 0]}
+                fill={single ? "rgba(110, 86, 207, 0.16)" : x.color}
+                maxBarSize={single ? 40 : 18}
+                radius={[8, 8, 8, 8]}
                 isAnimationActive={false}
-              />
+              >
+                {single && data.map((_, i) => <Cell key={i} fill={i === peakIdx ? "url(#mvPeak)" : "rgba(110, 86, 207, 0.16)"} />)}
+              </Bar>
             ))}
           </BarChart>
         </ResponsiveContainer>
@@ -190,8 +231,8 @@ export function OccupancyChart({
         <AreaChart data={data} margin={{ top: 12, right: 12, bottom: 0, left: -12 }}>
           <defs>
             <linearGradient id="safariGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#8dc440" stopOpacity={0.4} />
-              <stop offset="95%" stopColor="#0f542f" stopOpacity={0.02} />
+              <stop offset="5%" stopColor="#c3b5f5" stopOpacity={0.4} />
+              <stop offset="95%" stopColor="#6e56cf" stopOpacity={0.02} />
             </linearGradient>
           </defs>
           <CartesianGrid vertical={false} stroke="var(--grid)" strokeDasharray="3 3" />
@@ -200,25 +241,25 @@ export function OccupancyChart({
           <Tooltip {...tooltipStyle} cursor={{ stroke: "var(--axis)" }} labelFormatter={(t) => `${t} ${siteZoneLabel()} (5-min peak)`} />
           <ReferenceLine
             y={warning}
-            stroke="#faa61a"
+            stroke="#f5a524"
             strokeDasharray="4 4"
-            label={{ value: `Warning ${warning}`, position: "insideTopLeft", fontSize: 11, fill: "#694623", fontWeight: 700 }}
+            label={{ value: `Warning ${warning}`, position: "insideTopLeft", fontSize: 11, fill: "#7a4a00", fontWeight: 700 }}
           />
           <ReferenceLine
             y={max}
-            stroke="#c62d22"
+            stroke="#d92d20"
             strokeDasharray="4 4"
-            label={{ value: `Max Limit ${max}`, position: "insideTopLeft", fontSize: 11, fill: "#c62d22", fontWeight: 700 }}
+            label={{ value: `Max Limit ${max}`, position: "insideTopLeft", fontSize: 11, fill: "#d92d20", fontWeight: 700 }}
           />
           <Area
             type="monotone"
             dataKey="occupancy"
             name="Dining Guests"
-            stroke="#0f542f"
+            stroke="#6e56cf"
             strokeWidth={3}
             fill="url(#safariGradient)"
             dot={false}
-            activeDot={{ r: 5, stroke: "#ffffff", strokeWidth: 2, fill: "#8dc440" }}
+            activeDot={{ r: 5, stroke: "#ffffff", strokeWidth: 2, fill: "#c3b5f5" }}
             isAnimationActive={false}
           />
         </AreaChart>
@@ -228,39 +269,56 @@ export function OccupancyChart({
 }
 
 const AREA_TABS = [
-  { href: "/vehicles", label: "Gerbang", sub: "Kendaraan masuk & keluar" },
-  { href: "/cashier", label: "Loket", sub: "Kehadiran kasir & antrean" },
-  { href: "/restaurant", label: "Restoran", sub: "Okupansi & meja" },
-  { href: "/rides", label: "Wahana kuda", sub: "Keberangkatan & kembali" },
+  { href: "/vehicles", label: "Gate", sub: "Vehicles in and out" },
+  { href: "/cashier", label: "Counters", sub: "Cashier presence and queue" },
+  { href: "/restaurant", label: "Food court", sub: "Occupancy and tables" },
+  { href: "/rides", label: "Rides", sub: "Departures and returns" },
 ];
 const ANALYTICS_TABS = [
-  { href: "/intervals", label: "Interval", sub: "Durasi per kamera" },
-  { href: "/metrics", label: "Metrik", sub: "Deret waktu" },
-  { href: "/exports", label: "Ekspor", sub: "Laporan PDF dan CSV" },
+  { href: "/intervals", label: "Interval", sub: "Durations per camera" },
+  { href: "/metrics", label: "Metrics", sub: "Time series" },
+  { href: "/exports", label: "Exports", sub: "PDF and CSV reports" },
 ];
 
 // Tabs between sibling pages that share one menu item. Each tab is its existing route; the chosen date is kept.
-type Tab = { href: string; label: string; sub: string; exact?: boolean };
+type Tab = { href: string; label: string; sub: string; exact?: boolean; external?: boolean };
 
 function SectionTabs({ label, tabs }: { label: string; tabs: Tab[] }) {
   const path = usePathname();
   const sp = useSearchParams();
   const date = sp.get("date");
   return (
-    <nav aria-label={label} className="mb-5 flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none]">
+    <nav
+      aria-label={label}
+      className="mb-5 flex max-w-full gap-1 self-start overflow-x-auto rounded-[14px] border border-white/80 bg-white/[0.58] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_12px_32px_rgba(27,26,46,0.06)] [scrollbar-width:none] w-fit"
+    >
       {tabs.map((t) => {
         const active = path === t.href || (!t.exact && path.startsWith(`${t.href}/`));
+        if (t.external)
+          return (
+            <a
+              key={t.href}
+              href={t.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={t.sub}
+              className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-[11px] px-3.5 text-sm font-bold whitespace-nowrap text-ink-2 transition-colors hover:bg-white"
+            >
+              {t.label}
+              <ExternalLink aria-hidden className="size-3.5" />
+            </a>
+          );
         return (
           <Link
             key={t.href}
             href={date ? `${t.href}?date=${encodeURIComponent(date)}` : t.href}
             aria-current={active ? "page" : undefined}
-            className={`-mb-px flex shrink-0 flex-col border-b-[3px] px-3.5 pt-2 pb-2.5 transition-colors ${
-              active ? "border-lime text-ink" : "border-transparent text-ink-2 hover:text-ink"
+            title={t.sub}
+            className={`inline-flex min-h-[38px] shrink-0 items-center rounded-[11px] px-3.5 text-sm whitespace-nowrap transition-colors ${
+              active ? "bg-ink font-extrabold text-white" : "font-bold text-ink-2 hover:bg-white"
             }`}
           >
-            <span className={`text-sm ${active ? "font-extrabold" : "font-semibold"}`}>{t.label}</span>
-            <span className="text-xs text-muted">{t.sub}</span>
+            {t.label}
           </Link>
         );
       })}
@@ -268,10 +326,15 @@ function SectionTabs({ label, tabs }: { label: string; tabs: Tab[] }) {
   );
 }
 
+// Reports: the four area pages, plus the generic report of every other licensed use case (/reports/<useCase>).
 export function AreaTabs() {
+  const usecases = useUsecasesList({ query: { staleTime: 5 * 60_000 } });
+  const generic: Tab[] = (usecases.data ?? [])
+    .filter((u) => u.licensed !== false && u.assignable !== false && !CUSTOM_REPORTS[u.id])
+    .map((u) => ({ href: reportHref(u.id), label: u.label, sub: u.description ?? "Use case report" }));
   return (
     <Suspense fallback={null}>
-      <SectionTabs label="Area operasional" tabs={AREA_TABS} />
+      <SectionTabs label="Areas" tabs={[...AREA_TABS, ...generic]} />
     </Suspense>
   );
 }
@@ -279,21 +342,40 @@ export function AreaTabs() {
 export function AnalyticsTabs() {
   return (
     <Suspense fallback={null}>
-      <SectionTabs label="Analitik" tabs={ANALYTICS_TABS} />
+      <SectionTabs label="Analytics" tabs={ANALYTICS_TABS} />
     </Suspense>
   );
 }
 
 const SYSTEM_LOG_TABS = [
-  { href: "/system-log/audit", label: "Audit", sub: "Jejak perubahan" },
-  { href: "/system-log/logins", label: "Riwayat login", sub: "Percobaan masuk" },
-  { href: "/system-log/system-events", label: "Kejadian sistem", sub: "Laporan engine" },
+  { href: "/system-log/audit", label: "Audit", sub: "Change trail" },
+  { href: "/system-log/logins", label: "Sign-in history", sub: "Sign-in attempts" },
+  { href: "/system-log/system-events", label: "System events", sub: "Engine reports" },
 ];
 
 export function SystemLogTabs() {
   return (
     <Suspense fallback={null}>
-      <SectionTabs label="Log sistem" tabs={SYSTEM_LOG_TABS} />
+      <SectionTabs label="System log" tabs={SYSTEM_LOG_TABS} />
+    </Suspense>
+  );
+}
+
+// Integrations: webhooks (MANAGER+), API tokens and the Swagger docs (SUPERADMIN), one sidebar item.
+const INTEGRATION_TABS: (Tab & { minRole: Role })[] = [
+  { href: "/config/webhooks", label: "Webhooks", sub: "Send events to other systems", minRole: "MANAGER" },
+  { href: "/config/api-tokens", label: "Token API", sub: "Access keys for other systems", minRole: "SUPERADMIN" },
+  { href: "/api/docs", label: "API docs", sub: "Swagger", minRole: "SUPERADMIN", external: true },
+];
+
+export function IntegrationTabs() {
+  const { me } = useMe();
+  const role = (me?.role ?? "USER") as Role;
+  const tabs = INTEGRATION_TABS.filter((t) => roleAtLeast(role, t.minRole));
+  if (tabs.length < 2) return null;
+  return (
+    <Suspense fallback={null}>
+      <SectionTabs label="Integrations" tabs={tabs} />
     </Suspense>
   );
 }
@@ -304,10 +386,10 @@ export function CameraTabs({ id }: { id: string }) {
   return (
     <Suspense fallback={null}>
       <SectionTabs
-        label="Pusat kamera"
+        label="Camera hub"
         tabs={[
-          { href: `${base}/zones`, label: "Zona & ambang", sub: "Area deteksi dan parameter" },
-          { href: base, label: "Pengaturan", sub: "Identitas, stream, rekaman", exact: true },
+          { href: base, label: "Settings", sub: "Identity, stream, recording", exact: true },
+          { href: `${base}/zones`, label: "Zones & thresholds", sub: "Detection areas and parameters" },
         ]}
       />
     </Suspense>

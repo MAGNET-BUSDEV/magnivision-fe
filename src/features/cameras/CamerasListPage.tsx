@@ -9,9 +9,10 @@ import { useStatus } from "@/live";
 import { useMe } from "@/auth/AuthProvider";
 import { roleAtLeast } from "@/auth/roles";
 import { RequireRole } from "@/auth/RequireRole";
-import { PageHeader } from "@/components/ui";
+import { BTN_PRIMARY, PageHeader, Segmented } from "@/components/ui";
 import { ApiError } from "@/api/http";
 import { useQueryClient } from "@tanstack/react-query";
+import { cameraConfigState, cameraUseCases, configErrors, firstConfigError, maxActiveVersion } from "@/lib/camera-usecases";
 
 export function CamerasListPage() {
   const { me } = useMe();
@@ -39,12 +40,12 @@ export function CamerasListPage() {
       onError: (err) => {
         if (err instanceof ApiError) {
           if (err.code === "CAMERA_HAS_DATA") {
-            setDeleteError("Kamera memiliki data analitik dan tidak dapat dihapus. Silakan nonaktifkan saja kamera ini melalui menu Edit.");
+            setDeleteError("This camera has analytics data, so it can't be deleted. Deactivate it from Settings instead.");
           } else {
-            setDeleteError(err.message || "Gagal menghapus kamera.");
+            setDeleteError(err.message || "Could not delete the camera.");
           }
         } else {
-          setDeleteError("Terjadi kesalahan saat menghapus kamera.");
+          setDeleteError("Something went wrong while deleting the camera.");
         }
       },
     },
@@ -61,7 +62,7 @@ export function CamerasListPage() {
     if (!cam.enabled) return "dis";
     const s = liveStatus[cam.id];
     if (!s) return "off";
-    if (s.configError) return "rej";
+    if (firstConfigError(s)) return "rej";
     return s.state === "RUNNING" ? "on" : "lag";
   };
   const [selectedStatus, setSelectedStatus] = useState<"ALL" | St>("ALL");
@@ -73,190 +74,180 @@ export function CamerasListPage() {
       cam.id.toLowerCase().includes(q) ||
       (cam.area ?? "").toLowerCase().includes(q);
     const matchArea = selectedArea === "ALL" || cam.area === selectedArea;
-    const matchUsecase = selectedUsecase === "ALL" || cam.useCase === selectedUsecase;
+    const matchUsecase = selectedUsecase === "ALL" || cameraUseCases(cam).some((u) => u.useCase === selectedUsecase);
     const matchStatus = selectedStatus === "ALL" || stOf(cam) === selectedStatus;
     return matchSearch && matchArea && matchUsecase && matchStatus;
   });
 
-  const groups = Array.from(new Set(filteredCameras.map((c) => c.area || "Lainnya"))).map((area) => ({
+  const groups = Array.from(new Set(filteredCameras.map((c) => c.area || "Other"))).map((area) => ({
     area,
-    cams: filteredCameras.filter((c) => (c.area || "Lainnya") === area),
+    cams: filteredCameras.filter((c) => (c.area || "Other") === area),
   }));
 
   const STATUS: Record<St, { t: string; dot: string; chip: string }> = {
-    on: { t: "Online", dot: "bg-[#2e8b3e]", chip: "bg-good-bg text-good" },
-    lag: { t: "Terjeda", dot: "bg-warn", chip: "bg-warn-bg text-gold-ink" },
-    off: { t: "Offline", dot: "bg-off", chip: "bg-off-bg text-[#4b5550]" },
-    rej: { t: "Config ditolak", dot: "bg-crit", chip: "bg-crit-bg text-crit-ink" },
-    dis: { t: "Nonaktif", dot: "bg-[#cfe0d8]", chip: "bg-surface-2 text-muted" },
+    on: { t: "Online", dot: "bg-good", chip: "bg-good-bg text-good-ink" },
+    lag: { t: "Paused", dot: "bg-warn", chip: "bg-warn-bg text-gold-ink" },
+    off: { t: "Offline", dot: "bg-off", chip: "bg-off-bg text-ink-2" },
+    rej: { t: "Config rejected", dot: "bg-crit", chip: "bg-crit-bg text-crit-ink" },
+    dis: { t: "Inactive", dot: "bg-[#e1e3ee]", chip: "bg-surface-2 text-muted" },
   };
   const chips: { id: "ALL" | St; t: string; dot: string }[] = [
-    { id: "ALL", t: "Semua", dot: "bg-ink" },
+    { id: "ALL", t: "All", dot: "bg-ink" },
     ...(Object.keys(STATUS) as St[]).map((k) => ({ id: k, t: STATUS[k].t, dot: STATUS[k].dot })),
   ];
   const active = cameras.filter((c) => c.enabled).length;
   const selectCls =
-    "h-9 cursor-pointer rounded-[10px] border border-[#cfe0d8] bg-surface px-2.5 text-[13px] font-semibold text-ink focus:border-forest focus:ring-2 focus:ring-lime/40 focus:outline-none";
+    "h-[42px] cursor-pointer rounded-xl border border-ink/[0.06] bg-white/[0.65] px-3 text-[13px] font-extrabold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20";
 
   return (
     <RequireRole min="MANAGER">
       <PageHeader
-        title="Kamera"
+        title="Cameras"
         subtitle={
           camerasQuery.isLoading
-            ? "Memuat kamera…"
-            : `${cameras.length} terdaftar · ${active} aktif. Klik kamera untuk mengatur zona, versi, dan pengaturan.`
+            ? "Loading cameras…"
+            : `${cameras.length} registered · ${active} active. Click a camera to set its zones, versions and settings.`
         }
       >
         {isSuperadmin ? (
           <Link
             href="/config/cameras/new"
-            className="inline-flex h-[42px] cursor-pointer items-center gap-2 rounded-[10px] bg-lime px-4 text-sm font-bold text-forest-dark transition-colors hover:bg-lime-2"
+            className={BTN_PRIMARY}
           >
-            <Plus className="size-4" />
-            Tambah kamera
+            <Plus className="size-[18px]" />
+            Add camera
           </Link>
         ) : (
           <span className="inline-flex min-h-[38px] items-center rounded-[10px] bg-surface-2 px-3 text-xs font-semibold text-ink-2">
-            Tambah/hapus kamera: superadmin
+            Adding or removing cameras: superadmin
           </span>
         )}
       </PageHeader>
 
-      {/* Status chips, search and filters */}
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div role="group" aria-label="Filter status" className="flex flex-wrap gap-1.5">
-          {chips.map((c) => {
-            const on = selectedStatus === c.id;
-            const n = c.id === "ALL" ? cameras.length : cameras.filter((x) => stOf(x) === c.id).length;
-            return (
-              <button
-                key={c.id}
-                type="button"
-                aria-pressed={on}
-                onClick={() => setSelectedStatus(c.id)}
-                className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-full px-3 text-[13px] font-semibold ${
-                  on ? "border-[1.5px] border-lime bg-[#e9f4eb] text-forest" : "border border-[#cfe0d8] bg-surface text-ink hover:bg-surface-2"
-                }`}
-              >
-                <span aria-hidden className={`size-2 rounded-full ${c.dot}`} />
-                {c.t}
-                <span className="text-xs font-bold text-muted">{n}</span>
-              </button>
-            );
-          })}
-        </div>
+      {/* Status and area filters, search */}
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        <Segmented
+          label="Filter status"
+          value={selectedStatus}
+          onChange={(v) => setSelectedStatus(v as typeof selectedStatus)}
+          options={chips.map((c) => ({
+            value: c.id,
+            label: `${c.t} ${c.id === "ALL" ? cameras.length : cameras.filter((x) => stOf(x) === c.id).length}`,
+          }))}
+        />
+        <Segmented
+          label="Filter by area"
+          value={selectedArea}
+          onChange={setSelectedArea}
+          options={[{ value: "ALL", label: "All areas" }, ...areas.map((a) => ({ value: a, label: a }))]}
+        />
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <select value={selectedArea} onChange={(e) => setSelectedArea(e.target.value)} aria-label="Filter berdasarkan Area Kamera" className={selectCls}>
-            <option value="ALL">Semua area</option>
-            {areas.map((a) => (
-              <option key={a} value={a}>
-                {a}
-              </option>
-            ))}
-          </select>
-          <select value={selectedUsecase} onChange={(e) => setSelectedUsecase(e.target.value)} aria-label="Filter berdasarkan Use Case Analitik" className={selectCls}>
-            <option value="ALL">Semua use case</option>
+          <select value={selectedUsecase} onChange={(e) => setSelectedUsecase(e.target.value)} aria-label="Filter by use case" className={selectCls}>
+            <option value="ALL">All use cases</option>
             {(usecasesQuery.data ?? []).map((u) => (
               <option key={u.id} value={u.id}>
                 {u.label}
               </option>
             ))}
           </select>
-          <div className="flex h-9 items-center gap-2 rounded-[10px] border border-[#cfe0d8] bg-surface px-2.5 focus-within:border-forest focus-within:ring-2 focus-within:ring-lime/40">
+          <div className="flex h-[42px] items-center gap-2 rounded-xl border border-ink/[0.06] bg-white/[0.65] px-3 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25">
             <Search aria-hidden className="size-4 text-muted" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              aria-label="Cari kamera"
-              placeholder="Cari nama atau ID"
+              aria-label="Search cameras"
+              placeholder="Search name or ID"
               className="w-40 bg-transparent text-[13px] font-medium text-ink outline-none placeholder:text-muted"
             />
           </div>
         </div>
       </div>
 
-      <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_1px_2px_rgba(19,36,26,0.04)]">
+      <section className="overflow-hidden rounded-3xl p-2 sm:p-3 border border-white/80 bg-white/[0.66] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_12px_32px_rgba(27,26,46,0.06)]">
         <div className="md:overflow-x-auto">
           {/* Phones: each row becomes a card (CSS only, same markup) */}
           <table className="w-full text-left text-sm max-md:block md:min-w-[820px]">
             <thead className="max-md:hidden">
-              <tr className="border-b border-line bg-surface-2 text-xs font-bold text-muted">
-                <th className="px-4 py-2.5">Kamera</th>
+              <tr className="text-[13px] font-bold text-muted">
+                <th className="px-4 py-2.5">Camera</th>
                 <th className="px-4 py-2.5">Use case</th>
                 <th className="px-4 py-2.5">Status</th>
-                <th className="px-4 py-2.5">Konfigurasi</th>
-                <th className="px-4 py-2.5 text-right">Aksi</th>
+                <th className="px-4 py-2.5">Configuration</th>
+                <th className="px-4 py-2.5 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="max-md:block">
               {groups.map((g) => (
                 <Fragment key={g.area}>
                   <tr className="max-md:block">
-                    <td colSpan={5} className="border-t border-line bg-bg max-md:block px-4 py-2 text-[11px] font-bold tracking-[0.08em] text-muted uppercase">
-                      {g.area} · {g.cams.length} kamera
+                    <td colSpan={5} className="border-t border-ink/[0.08] max-md:block px-4 pt-4 pb-1.5 text-xs font-extrabold text-muted">
+                      {g.area} · {g.cams.length} cameras
                     </td>
                   </tr>
                   {g.cams.map((cam) => {
                     const status = liveStatus[cam.id];
                     const st = stOf(cam);
-                    const appliedVer = status?.appliedVersion;
-                    const activeVer = cam.activeVersion;
+                    const ver = maxActiveVersion(cam);
+                    const state = cameraConfigState(cam, status);
+                    const errs = configErrors(status);
                     const cfg =
-                      !status || appliedVer == null
-                        ? { t: `Tersimpan · v${activeVer}`, cls: "bg-surface-2 text-muted" }
-                        : status.configError
-                          ? { t: `Ditolak · v${activeVer}`, cls: "bg-crit-bg text-crit-ink" }
-                          : appliedVer === activeVer
-                            ? { t: `Diterapkan · v${activeVer}`, cls: "bg-good-bg text-good" }
-                            : { t: `Menunggu engine · v${appliedVer} → v${activeVer}`, cls: "bg-info-bg text-info" };
+                      state === "none"
+                        ? { t: "No use case", cls: "bg-surface-2 text-muted" }
+                        : state === "rejected"
+                          ? { t: `Rejected · v${ver}`, cls: "bg-crit-bg text-crit-ink" }
+                          : state === "applied"
+                            ? { t: `Applied · v${ver}`, cls: "bg-good-bg text-good-ink" }
+                            : state === "waiting"
+                              ? { t: `Waiting for engine · v${ver}`, cls: "bg-info-bg text-info" }
+                              : { t: `Saved · v${ver}`, cls: "bg-surface-2 text-muted" };
+                    const ucText = cameraUseCases(cam).map((u) => usecasesMap.get(u.useCase) ?? u.useCase).join(", ") || "—";
                     return (
-                      <tr key={cam.id} className={`border-t border-line-soft max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-2 max-md:py-3 ${cam.enabled ? "" : "opacity-65"}`}>
+                      <tr key={cam.id} className={`border-t border-ink/[0.08] transition-colors hover:bg-accent/[0.06] max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-2 max-md:py-3 ${cam.enabled ? "" : "opacity-65"}`}>
                         <td className="px-4 py-3 max-md:col-span-2 max-md:py-0">
-                          <Link href={`/config/cameras/${cam.id}/zones`} className="flex flex-col hover:underline">
+                          <Link href={`/operational/${encodeURIComponent(cam.id)}`} className="flex flex-col hover:underline">
                             <span className="flex items-center gap-2">
-                              <span className="font-bold text-ink">{cam.name}</span>
+                              <span className="font-extrabold text-ink">{cam.name}</span>
                               {cam.auditCamera && (
-                                <span className="rounded-full bg-warn-bg px-2 py-0.5 text-[10px] font-extrabold text-gold-ink">Kamera audit</span>
+                                <span className="rounded-full bg-warn-bg px-2 py-0.5 text-[10px] font-extrabold text-gold-ink">Audit camera</span>
                               )}
                             </span>
                             <span className="font-mono text-xs text-muted">{cam.id}</span>
                           </Link>
                         </td>
-                        <td className="px-4 py-3 text-ink-2 max-md:col-span-2 max-md:py-0 max-md:text-[13px]">{usecasesMap.get(cam.useCase) ?? cam.useCase}</td>
+                        <td className="px-4 py-3 text-ink-2 max-md:col-span-2 max-md:py-0 max-md:text-[13px]">{ucText}</td>
                         <td className="px-4 py-3 max-md:py-0">
-                          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap ${STATUS[st].chip}`}>
-                            <span aria-hidden className={`size-1.5 rounded-full ${STATUS[st].dot}`} />
+                          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-extrabold whitespace-nowrap ${STATUS[st].chip}`}>
+                            <span aria-hidden className={`size-[7px] rounded-full ${STATUS[st].dot}`} />
                             {STATUS[st].t}
                             {status && typeof status.fps === "number" ? ` · ${status.fps.toFixed(1)} fps` : ""}
                           </span>
                         </td>
                         <td className="px-4 py-3 max-md:py-0">
-                          <span title={status?.configError ?? undefined} className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${cfg.cls}`}>
+                          <span title={errs.map(([u, e]) => `${u}: ${e}`).join("\n") || undefined} className={`inline-flex rounded-full px-2.5 py-1 text-xs font-extrabold ${cfg.cls}`}>
                             {cfg.t}
                           </span>
-                          {status?.configError && <p className="mt-1 max-w-[280px] truncate text-xs text-crit">{status.configError}</p>}
+                          {errs.length > 0 && <p className="mt-1 max-w-[280px] truncate text-xs text-crit">{errs.map(([u, e]) => `${u}: ${e}`).join(" · ")}</p>}
                         </td>
                         <td className="px-4 py-3 max-md:col-span-2 max-md:py-0">
                           <div className="flex items-center justify-end gap-1.5 max-md:justify-start">
                             <Link
                               href={`/config/cameras/${cam.id}/zones`}
-                              className="inline-flex h-9 items-center gap-1 rounded-full bg-forest px-3 text-xs font-bold text-white hover:bg-accent-hover"
+                              className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-accent px-3 text-xs font-extrabold text-white hover:bg-accent-hover"
                             >
-                              <Sliders aria-hidden className="size-3.5" /> Zona
+                              <Sliders aria-hidden className="size-3.5" /> Zones
                             </Link>
                             <Link
                               href={`/config/cameras/${cam.id}`}
-                              className="inline-flex h-9 items-center gap-1 rounded-full border border-[#cfe0d8] px-3 text-xs font-bold text-ink hover:bg-surface-2"
+                              className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-ink/10 bg-white/70 px-3 text-xs font-extrabold text-ink hover:bg-white"
                             >
-                              <Edit3 aria-hidden className="size-3.5" /> Pengaturan
+                              <Edit3 aria-hidden className="size-3.5" /> Settings
                             </Link>
                             {isSuperadmin && (
                               <button
                                 type="button"
-                                title="Hapus kamera"
-                                aria-label={`Hapus ${cam.name}`}
+                                title="Delete camera"
+                                aria-label={`Delete ${cam.name}`}
                                 onClick={() => {
                                   setDeletingCamera({ id: cam.id, name: cam.name });
                                   setDeleteError(null);
@@ -278,27 +269,27 @@ export function CamerasListPage() {
         </div>
         {groups.length === 0 && (
           <p className="px-4 py-10 text-center text-sm text-muted">
-            {camerasQuery.isLoading ? "Memuat daftar kamera…" : "Tidak ada kamera yang cocok dengan filter."}
+            {camerasQuery.isLoading ? "Loading cameras…" : "No cameras match the filters."}
           </p>
         )}
       </section>
 
       {/* Delete Confirmation Modal */}
       {deletingCamera && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(27,26,46,0.35)] p-4">
+          <div className="w-full max-w-md rounded-3xl border border-white/80 bg-white p-6 shadow-[0_24px_60px_rgba(27,26,46,0.22)]">
             <div className="flex items-center gap-3 text-crit">
               <div className="grid size-10 place-items-center rounded-2xl bg-crit-bg">
                 <AlertTriangle className="size-5 text-crit" />
               </div>
               <div>
-                <h3 className="text-base font-extrabold text-ink">Konfirmasi Hapus Kamera</h3>
+                <h3 className="text-base font-extrabold text-ink">Delete camera?</h3>
                 <p className="text-xs font-semibold text-muted">ID: {deletingCamera.id}</p>
               </div>
             </div>
 
             <p className="mt-4 text-xs font-semibold text-ink-2 leading-relaxed">
-              Apakah Anda yakin ingin menghapus kamera <strong className="text-ink">{deletingCamera.name}</strong>? Tindakan ini tidak dapat dibatalkan.
+              Delete <strong className="text-ink">{deletingCamera.name}</strong>? This cannot be undone.
             </p>
 
             {deleteError && (
@@ -311,9 +302,9 @@ export function CamerasListPage() {
               <button
                 type="button"
                 onClick={() => setDeletingCamera(null)}
-                className="rounded-xl border border-line px-4 py-2 text-xs font-bold text-ink-2 hover:bg-surface-2"
+                className="min-h-11 rounded-xl border border-ink/10 bg-white/[0.72] px-[18px] text-sm font-extrabold text-ink transition hover:bg-white"
               >
-                Batal
+                Cancel
               </button>
               <button
                 type="button"
@@ -321,7 +312,7 @@ export function CamerasListPage() {
                 onClick={() => removeMutation.mutate({ id: deletingCamera.id })}
                 className="rounded-xl bg-crit px-4 py-2 text-xs font-extrabold text-white hover:bg-crit disabled:opacity-50"
               >
-                {removeMutation.isPending ? "Menghapus..." : "Hapus Kamera"}
+                {removeMutation.isPending ? "Deleting…" : "Delete camera"}
               </button>
             </div>
           </div>

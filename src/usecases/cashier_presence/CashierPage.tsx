@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import Link from "next/link";
-import { Store, UserX, Clock, Users } from "lucide-react";
+import { Store, UserX, Clock, Users, Video } from "lucide-react";
 import {
   useReportsEventStats,
   useReportsIntervalStats,
@@ -11,6 +11,9 @@ import { useEventsList } from "@/api/generated/events/events";
 import { useCamerasList } from "@/api/generated/cameras/cameras";
 import { useStatus } from "@/live";
 import {
+  Badge,
+  BTN_SECONDARY,
+  GLASS_SURFACE,
   PageHeader,
   Card,
   Table,
@@ -22,11 +25,12 @@ import { HourlyBars, AreaTabs } from "@/components/client";
 import { CsvLink } from "@/components/CsvLink";
 import { EvidenceButton } from "@/components/EvidenceButton";
 import { LivePausedBadge } from "@/components/LivePausedBadge";
-import { AreaSection, AREA_SUBTITLE, AREA_TITLE } from "@/components/area";
+import { AreaSection } from "@/components/area";
 import { fillBuckets } from "@/lib/buckets";
 import { fmtLocalTime, localDayRange, localHour, siteZoneLabel } from "@/lib/time";
 import { useToday } from "@/lib/useToday";
 import { fmtNum } from "@/lib/util";
+import { runsAnyOf, readUseCaseLive } from "@/lib/camera-usecases";
 
 const TYPES = "cashier_unattended,customer_waiting";
 const LIST_LIMIT = 200;
@@ -89,7 +93,7 @@ export function CashierPage({ date: picked }: { date?: string }) {
 
   // Find cameras dedicated to cashier presence
   const cashierCameras = useMemo(() => {
-    return (camerasQuery.data ?? []).filter((c) => c.useCase === "cashier_presence");
+    return (camerasQuery.data ?? []).filter((c) => runsAnyOf(c, ["cashier_presence"]));
   }, [camerasQuery.data]);
 
   // Hourly unattended minutes chart data
@@ -184,115 +188,115 @@ export function CashierPage({ date: picked }: { date?: string }) {
     };
   }, [unattendedDayQuery.data, maxAbsenceQuery.data, maxWaitQuery.data]);
 
-  const fmtDur = (sec: number) => (sec > 0 ? `${Math.floor(sec / 60)} mnt ${sec % 60} dtk` : "—");
+  const fmtDur = (sec: number) => (sec > 0 ? `${Math.floor(sec / 60)} min ${sec % 60} s` : "—");
 
   return (
     <>
-      <PageHeader title={AREA_TITLE} subtitle={AREA_SUBTITLE} date={date}>
+      <PageHeader title="Counters" subtitle="Staff presence and queues at the ticket counters." date={date}>
         <CsvLink path="/api/v1/exports/events.csv" params={{ ...day, types: TYPES }} />
       </PageHeader>
 
       <AreaTabs />
 
       {isToday && cashierCameras.length > 0 && (
-        <AreaSection title="Sekarang" note={<LivePausedBadge />}>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <AreaSection title="Now">
+          <div className="mb-1 flex justify-end">
+            <LivePausedBadge />
+          </div>
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
             {cashierCameras.map((cam) => {
               const status = liveStatus[cam.id];
-              const live = (status?.live as { state?: string; clerkCount?: number; visitorCount?: number }) ?? null;
+              const live = readUseCaseLive<{ state?: string; clerkPresent?: boolean; clerkCount?: number; visitorCount?: number }>(status, "cashier_presence");
               const offline = !status || !live;
-              const isManned = !offline && (live.state === "MANNED" || (live.clerkCount ?? 0) > 0);
+              const isManned = !offline && (live.clerkPresent === true || live.state === "MANNED" || live.state === "PRESENT" || (live.clerkCount ?? 0) > 0);
               return (
-                <Link
-                  key={cam.id}
-                  href={`/live?cam=${encodeURIComponent(cam.id)}`}
-                  className={`flex flex-col gap-3 rounded-[14px] bg-surface p-4 transition-transform hover:-translate-y-0.5 ${
-                    offline ? "border border-[#cfe0d8]" : isManned ? "border border-line" : "border-2 border-[#d8463b]"
-                  }`}
-                >
+                <div key={cam.id} className={`${GLASS_SURFACE} flex flex-col gap-3.5 rounded-3xl p-[22px] ${!offline && !isManned ? "shadow-[0_0_0_2px_#d92d20,0_12px_32px_rgba(27,26,46,0.06)]" : ""}`}>
                   <span className="flex items-center justify-between gap-2">
-                    <span className="truncate text-[15px] font-extrabold text-ink">{cam.name}</span>
+                    <span className="truncate text-lg font-extrabold text-ink">{cam.name}</span>
                     {offline ? (
-                      <span className="rounded-full bg-off-bg px-2.5 py-0.5 text-[11px] font-extrabold text-[#4b5550]">Kamera offline</span>
+                      <Badge tone="off">Camera offline</Badge>
                     ) : isManned ? (
-                      <span className="rounded-full bg-good-bg px-2.5 py-0.5 text-[11px] font-extrabold text-good">Dijaga</span>
+                      <Badge tone="good">Staffed</Badge>
                     ) : (
-                      <span className="rounded-full bg-crit-bg px-2.5 py-0.5 text-[11px] font-extrabold text-crit-ink">Kasir Kosong</span>
+                      <Badge tone="crit">Desk unattended</Badge>
                     )}
                   </span>
-                  <span className="flex gap-6 text-sm">
-                    <span>
-                      <span className="text-muted">Staf</span>{" "}
-                      <span className="text-lg font-extrabold tabular-nums">{offline ? "—" : live.clerkCount ?? 0}</span>
+                  <span className="grid grid-cols-2 gap-3">
+                    <span className="flex flex-col">
+                      <span className="text-[13px] text-muted">Staff</span>
+                      <span className="text-2xl font-extrabold tabular-nums">{offline ? "—" : live.clerkCount ?? 0}</span>
                     </span>
-                    <span>
-                      <span className="text-muted">Antre</span>{" "}
-                      <span className="text-lg font-extrabold tabular-nums">{offline ? "—" : live.visitorCount ?? 0}</span>
+                    <span className="flex flex-col">
+                      <span className="text-[13px] text-muted">Queue</span>
+                      <span className="text-2xl font-extrabold tabular-nums">{offline ? "—" : live.visitorCount ?? 0}</span>
                     </span>
                   </span>
-                </Link>
+                  <Link href={`/live?cam=${encodeURIComponent(cam.id)}`} className={`${BTN_SECONDARY} min-h-10 w-full justify-start`}>
+                    <Video aria-hidden className="size-[18px]" /> Open camera
+                  </Link>
+                </div>
               );
             })}
           </div>
         </AreaSection>
       )}
 
-      <AreaSection title={isToday ? "Hari ini" : `Tanggal ${date}`}>
+      <AreaSection title={isToday ? "Today" : `Date ${date}`}>
         <Tiles>
           <Tile
-            label="Total loket kosong"
+            label="Total unattended"
             icon={<UserX aria-hidden />}
-            value={unattendedDayQuery.isLoading ? "…" : `${fmtNum(totals.unattendedMinutes)} mnt`}
-            sub="semua loket"
+            value={unattendedDayQuery.isLoading ? "…" : `${fmtNum(totals.unattendedMinutes)} min`}
+            sub="all desks"
           />
-          <Tile label="Kosong terlama" icon={<Clock aria-hidden />} value={fmtDur(totals.maxAbsentSec)} sub="satu kali loket tanpa petugas" />
-          <Tile label="Tunggu terlama" icon={<Users aria-hidden />} value={fmtDur(totals.maxWaitSec)} sub="pengunjung di depan loket" />
+          <Tile label="Longest unattended" icon={<Clock aria-hidden />} value={fmtDur(totals.maxAbsentSec)} sub="one stretch without staff" />
+          <Tile label="Longest wait" icon={<Users aria-hidden />} value={fmtDur(totals.maxWaitSec)} sub="visitors at the desk" />
           <Tile
-            label="Loket dipantau"
+            label="Desks monitored"
             icon={<Store aria-hidden />}
             value={camerasQuery.isLoading ? "…" : fmtNum(cashierCameras.length)}
-            sub="kamera kehadiran kasir"
+            sub="cashier presence cameras"
           />
         </Tiles>
 
-        <div className="grid items-start gap-6 lg:grid-cols-3">
-          <Card title="Menit loket kosong per jam" className="lg:col-span-2">
-            <HourlyBars data={hourlyData} unit=" m" series={[{ key: "unattendedMin", label: "Menit kosong" }]} />
+        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+          <Card title="Unattended minutes per hour">
+            <HourlyBars data={hourlyData} unit=" m" series={[{ key: "unattendedMin", label: "Unattended min" }]} />
           </Card>
 
-          <Card title="Per loket" subtitle="Menit kosong dan jumlah peringatan">
+          <Card title="Per desk" subtitle="Unattended minutes and alert count">
             <Table
-              head={["Loket", "Kosong", "Peringatan"]}
+              head={["Desk", "Unattended", "Alerts"]}
               align={["left", "right", "right"]}
               rows={deskSummary.map((d) => [
-                <span key="c" className="font-bold text-forest">
+                <span key="c" className="font-extrabold text-ink">
                   {d.cameraName}
                 </span>,
-                `${fmtNum(d.unattendedMinutes)} mnt`,
+                `${fmtNum(d.unattendedMinutes)} min`,
                 fmtNum(d.unattendedAlerts + d.waitingAlerts),
               ])}
-              empty={unattendedDayQuery.isLoading ? "Memuat loket…" : deskSummary.length === 0 ? "Tidak ada data loket." : undefined}
+              empty={unattendedDayQuery.isLoading ? "Loading desks…" : deskSummary.length === 0 ? "No desk data." : undefined}
             />
           </Card>
         </div>
       </AreaSection>
 
-      <AreaSection title="Riwayat">
+      <AreaSection title="History">
         <Card
-          title="Peringatan loket"
-          subtitle={listQuery.data?.nextCursor ? `Menampilkan ${LIST_LIMIT} peringatan terbaru` : "Diurutkan dari yang terbaru"}
+          title="Desk alerts"
+          subtitle={listQuery.data?.nextCursor ? `Showing the latest ${LIST_LIMIT} alerts` : "Newest first"}
           actions={
-            <Link href="/events" className="text-[13px] font-bold text-forest hover:underline">
-              Semua →
+            <Link href="/events" className="text-sm font-extrabold text-accent hover:underline">
+              All events
             </Link>
           }
         >
           <Table
-            head={["Waktu", "Peringatan", "Loket", "Durasi", "Severity", "Bukti"]}
+            head={["Time", "Alert", "Desk", "Duration", "Severity", "Evidence"]}
             rows={(listQuery.data?.rows ?? []).map((e) => [
               fmtLocalTime(e.time),
               <span key="t" className="font-bold text-ink">
-                {e.type === "cashier_unattended" ? "Kasir kosong" : "Pengunjung menunggu"}
+                {e.type === "cashier_unattended" ? "Cashier away" : "Visitors waiting"}
               </span>,
               e.cameraName ?? e.cameraId ?? "—",
               <span key="d" className="font-mono text-xs font-semibold text-ink">
@@ -305,14 +309,14 @@ export function CashierPage({ date: picked }: { date?: string }) {
                 clipUrl={e.clipUrl}
                 eventId={e.id}
                 evidence={e.evidence}
-                title={`${e.cameraName ?? e.cameraId ?? "Loket"} · ${date} ${fmtLocalTime(e.time)} ${siteZoneLabel()}`}
+                title={`${e.cameraName ?? e.cameraId ?? "Desk"} · ${date} ${fmtLocalTime(e.time)} ${siteZoneLabel()}`}
               />,
             ])}
             empty={
               listQuery.isLoading
-                ? "Memuat peringatan…"
+                ? "Loading alerts…"
                 : (listQuery.data?.rows ?? []).length === 0
-                  ? `Tidak ada peringatan loket pada ${date}.`
+                  ? `No desk alerts on ${date}.`
                   : undefined
             }
           />

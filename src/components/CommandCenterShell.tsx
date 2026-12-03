@@ -1,24 +1,27 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { useRouter, usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronsLeft, ChevronsRight, KeyRound, LogOut, Menu, X } from "lucide-react";
+import { ArrowLeftRight, Bell, ChevronDown, ChevronsLeft, ChevronsRight, KeyRound, LogOut, Menu, Search, X } from "lucide-react";
+import { SiteLogo, SiteName } from "./brand/SiteBrand";
 import { NAV_SECTIONS, visibleNav, isNavActive, type Role } from "./nav";
 import { useMe } from "@/auth/AuthProvider";
 import { useAuthLogout } from "@/api/generated/auth/auth";
 import { useStatus } from "@/live";
+import { useSiteSettingsGet } from "@/api/generated/site-settings/site-settings";
+import { useReportsEventStats } from "@/api/generated/reports/reports";
+import { localDayRange } from "@/lib/time";
+import { useToday } from "@/lib/useToday";
 import { BackendBanner } from "./BackendBanner";
 import { DiskBanner } from "./DiskBanner";
-import { LivePausedBadge } from "./LivePausedBadge";
 import { siteTimeZone, siteZoneLabel } from "@/lib/time";
 
 const ROLE_LABEL: Record<string, string> = {
-  USER: "Operator · USER",
-  MANAGER: "Manager · MANAGER",
-  SUPERADMIN: "Admin · SUPERADMIN",
+  USER: "Operator",
+  MANAGER: "Manager",
+  SUPERADMIN: "Superadmin",
 };
 
 const initials = (name: string) =>
@@ -49,76 +52,132 @@ function useClock(): string | null {
   return now;
 }
 
-// The one place that shows live connection, cameras reporting and the time (the top bar does not repeat it).
-function LiveStatusCard({ collapsed }: { collapsed: boolean }) {
+// Live connection, cameras reporting and the site clock, as one glass pill in the top bar.
+function LiveStatusPill() {
   const { cameras, paused } = useStatus();
   const clock = useClock();
   const all = Object.entries(cameras);
   const online = all.filter(([, c]) => c !== null).length;
   const waiting = all.length === 0 && !paused;
 
-  const dot = paused ? "bg-warn" : waiting ? "bg-white/40" : "bg-lime camera-pulse";
-  const label = paused ? "Data live terhenti" : waiting ? "Menghubungkan…" : "Live tersambung";
-  const labelCls = paused ? "text-warn" : "text-lime";
-
-  if (collapsed) {
-    return (
-      <Link
-        href="/live"
-        title={`${label}${all.length ? ` · ${online}/${all.length} kamera melapor` : ""}`}
-        className="mx-auto grid size-11 place-items-center rounded-xl border border-white/10 bg-white/[0.07]"
-      >
-        <span className={`size-2.5 rounded-full ${dot}`} />
-      </Link>
-    );
-  }
+  const dot = paused ? "bg-warn" : waiting ? "bg-off" : "bg-good camera-pulse";
+  const label = paused ? "Live data paused" : waiting ? "Connecting…" : "Live connected";
+  const labelCls = paused ? "text-gold-ink" : waiting ? "text-muted" : "text-good-ink";
 
   return (
     <Link
       href="/live"
       role="status"
-      className="flex flex-col gap-2 rounded-xl border border-white/[0.12] bg-white/[0.07] p-3 text-white transition-colors hover:bg-white/[0.11]"
+      className={`${GLASS} inline-flex h-11 min-w-0 items-center gap-2.5 rounded-[14px] px-3.5 text-[13px] transition-colors hover:bg-white/80`}
     >
-      <span className="flex items-center justify-between gap-2">
-        <span className={`inline-flex items-center gap-2 text-xs font-bold ${labelCls}`}>
-          <span className={`size-2 rounded-full ${dot}`} />
-          {label}
-        </span>
-        <span className="font-mono text-xs text-side-ink-2" suppressHydrationWarning>
-          {clock ?? ""}
-        </span>
-      </span>
+      <span className={`size-2 shrink-0 rounded-full ${dot}`} />
+      <span className={`font-bold whitespace-nowrap ${labelCls}`}>{label}</span>
       {all.length > 0 && (
-        <>
-          <span className="text-xs text-[#e4efe7]">
-            <span className="font-extrabold text-white">
-              {online} dari {all.length}
-            </span>{" "}
-            kamera melapor
-          </span>
-          <span aria-hidden className="flex h-1 gap-[3px]">
-            {all.map(([id, c]) => (
-              <span key={id} className={`flex-1 rounded-full ${c ? "bg-lime" : "bg-white/25"}`} />
-            ))}
-          </span>
-        </>
+        <span className="hidden whitespace-nowrap text-muted sm:inline">
+          <span className="font-extrabold text-ink">
+            {online} of {all.length}
+          </span>{" "}
+          cameras reporting
+        </span>
       )}
+      <span className="hidden font-mono text-xs whitespace-nowrap text-muted xl:inline" suppressHydrationWarning>
+        {clock ?? ""}
+      </span>
     </Link>
   );
 }
 
-const SUB_PAGES: Record<string, string> = {
-  "/vehicles": "Gerbang kendaraan",
-  "/cashier": "Loket kasir",
-  "/restaurant": "Restoran",
-  "/rides": "Wahana kuda",
-  "/intervals": "Interval",
-  "/metrics": "Metrik",
-  "/exports": "Ekspor",
-  "/system-log/audit": "Audit",
-  "/system-log/logins": "Riwayat login",
-  "/system-log/system-events": "Kejadian sistem",
-};
+// The glass surface used by the sidebar and the top-bar controls.
+const GLASS =
+  "border border-white/80 bg-white/[0.58] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_12px_32px_rgba(27,26,46,0.06)] [-webkit-backdrop-filter:blur(20px)_saturate(150%)] [backdrop-filter:blur(20px)_saturate(150%)]";
+
+// Critical events today, shown as the red count on the Events menu item.
+function useCriticalToday(enabled: boolean): number {
+  const today = useToday();
+  const { data } = useReportsEventStats(
+    { ...localDayRange(today), bucket: "day", groupBy: "severity" },
+    { query: { enabled, refetchInterval: 60_000 } },
+  );
+  let n = 0;
+  for (const r of data?.rows ?? []) {
+    const sev = String(r.group?.["severity"] ?? "").toLowerCase();
+    if (sev === "critical") n += r.count;
+  }
+  return n;
+}
+
+function UserMenu({
+  name,
+  role,
+  onLogout,
+  loggingOut,
+}: {
+  name?: string;
+  role?: string;
+  onLogout: () => void;
+  loggingOut: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className={`${GLASS} flex h-11 cursor-pointer items-center gap-2.5 rounded-2xl py-[3px] pr-3 pl-[3px] text-left`}
+      >
+        <span className="grid size-[38px] shrink-0 place-items-center rounded-xl bg-accent text-[13px] font-black text-white">
+          {name ? initials(name) : "…"}
+        </span>
+        <span className="hidden min-w-0 flex-col sm:flex">
+          <span className="max-w-[160px] truncate text-sm leading-tight font-extrabold">{name ?? "Loading account…"}</span>
+          {role && <span className="text-xs leading-tight text-muted">{ROLE_LABEL[role] ?? role}</span>}
+        </span>
+        <ChevronDown aria-hidden className="size-4 text-muted" />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute top-[calc(100%+8px)] right-0 z-50 w-56 overflow-hidden rounded-2xl border border-line bg-white p-1.5 shadow-[0_16px_40px_rgba(27,26,46,0.14)]"
+        >
+          <Link
+            role="menuitem"
+            href="/account/password"
+            onClick={() => setOpen(false)}
+            className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-bold text-ink hover:bg-violet-50"
+          >
+            <KeyRound aria-hidden className="size-4 text-muted" /> My account
+          </Link>
+          <button
+            role="menuitem"
+            type="button"
+            onClick={onLogout}
+            disabled={loggingOut}
+            className="flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 text-left text-sm font-bold text-ink hover:bg-violet-50 disabled:opacity-50"
+          >
+            <LogOut aria-hidden className="size-4 text-muted" /> Sign out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function CommandCenterShell({
   children,
@@ -131,6 +190,10 @@ export function CommandCenterShell({
   const queryClient = useQueryClient();
   const { me } = useMe();
   const logoutMutation = useAuthLogout();
+  // Same query SiteZoneGate already made: served from cache, used for the site name in the switcher.
+  const onLogin = path === "/login";
+  const { data: site } = useSiteSettingsGet({ query: { enabled: !!me && !onLogin } });
+  const criticalToday = useCriticalToday(!!me && !onLogin);
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -146,71 +209,42 @@ export function CommandCenterShell({
   };
 
   // The login screen has its own full-page layout: no menu before signing in.
-  if (path === "/login") {
+  if (onLogin) {
     return <>{children}</>;
   }
 
   const currentRole = (me?.role as Role) || "USER";
   const sections = visibleNav(NAV_SECTIONS, currentRole);
-
-  const crumb = (() => {
-    // The account page is reached from the user card, not the menu.
-    if (path.startsWith("/account")) return { section: "Akun", label: "Ganti kata sandi" };
-    for (const s of sections) {
-      const item = s.items.find((i) => isNavActive(i, path));
-      if (item) {
-        // Pages grouped under one menu item (area tabs, analytics, system log) show "item / page".
-        const sub = Object.entries(SUB_PAGES).find(([p]) => path === p || path.startsWith(`${p}/`));
-        return sub && item.match ? { section: item.label, label: sub[1] } : { section: s.title, label: item.label };
-      }
-    }
-    return { section: sections[0]?.title ?? "", label: sections[0]?.items[0]?.label ?? "" };
-  })();
+  const siteName = site?.siteName || "This site";
 
   return (
-    <div className="flex min-h-screen bg-bg text-ink selection:bg-lime selection:text-forest">
+    <div className="flex min-h-screen gap-5 text-ink selection:bg-violet-200 selection:text-ink lg:p-4">
       {/* Mobile drawer backdrop */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-40 bg-[rgba(27,26,46,0.35)] lg:hidden"
           onClick={() => setMobileOpen(false)}
           aria-hidden
         />
       )}
 
-      {/* ── Sidebar: desktop (collapsible) and mobile drawer ── */}
+      {/* ── Sidebar: a floating glass panel on desktop (collapsible), a drawer on mobile ── */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex flex-col overflow-hidden bg-[linear-gradient(180deg,#0f542f_0%,#004422_55%,#00341a_100%)] text-white transition-[width,transform] duration-300 ease-in-out lg:sticky lg:top-0 lg:h-screen ${
-          collapsed ? "lg:w-[84px]" : "lg:w-[260px]"
-        } ${mobileOpen ? "w-[min(280px,85vw)] translate-x-0" : "w-[min(280px,85vw)] -translate-x-full lg:translate-x-0"}`}
+        className={`${GLASS} fixed inset-y-0 left-0 z-50 flex flex-col text-ink transition-[width,transform] duration-300 ease-in-out max-lg:overflow-y-auto max-lg:overscroll-contain lg:static lg:h-auto lg:self-start lg:rounded-[26px] [@media(min-width:1024px)_and_(min-height:740px)]:sticky [@media(min-width:1024px)_and_(min-height:740px)]:top-4 ${
+          collapsed ? "lg:w-[84px]" : "lg:w-[252px]"
+        } ${mobileOpen ? "w-[min(280px,85vw)] translate-x-0 bg-white/95" : "w-[min(280px,85vw)] -translate-x-full lg:translate-x-0"}`}
       >
         {/* Brand */}
-        <div className={`relative flex shrink-0 items-center gap-2.5 pt-5 pb-4 ${collapsed ? "justify-center px-3" : "px-[18px]"}`}>
-          <Link
-            href="/"
-            className="flex min-w-0 flex-1 items-center gap-2.5"
-            title="Magnivision · Taman Safari Bogor"
-            onClick={() => setMobileOpen(false)}
-          >
-            {/* The logo is white artwork: it sits on a brand-green tile. */}
-            <span className="grid size-10 shrink-0 place-items-center rounded-[11px] bg-[#0f542f]">
-              <Image src="/logo_safari.svg" alt="Logo Taman Safari" width={28} height={28} className="size-7 object-contain" priority />
-            </span>
-            {!collapsed && (
-              <span className="flex min-w-0 flex-col">
-                <span className="text-[17px] leading-tight tracking-tight">
-                  <span className="font-extrabold">Magni</span>
-                  <span className="font-medium">vision</span>
-                </span>
-                <span className="truncate text-xs font-semibold text-side-ink-2">Taman Safari Bogor</span>
-              </span>
-            )}
+        <div className={`flex shrink-0 items-center gap-3 pt-4 pb-3 ${collapsed ? "justify-center px-3" : "pr-3 pl-5"}`}>
+          <Link href="/" className="flex min-w-0 flex-1 items-center gap-3" title="Home" onClick={() => setMobileOpen(false)}>
+            <SiteLogo size={40} className="rounded-[12px]" />
+            {!collapsed && <SiteName className="text-[17px] leading-tight" />}
           </Link>
           <button
             type="button"
             onClick={() => setMobileOpen(false)}
-            className="grid size-11 place-items-center rounded-lg border border-white/15 text-side-ink-2 hover:bg-white/10 lg:hidden"
-            aria-label="Tutup menu"
+            className="grid size-10 place-items-center rounded-xl text-muted hover:bg-white/80 lg:hidden"
+            aria-label="Close menu"
           >
             <X className="size-4" />
           </button>
@@ -218,42 +252,45 @@ export function CommandCenterShell({
             <button
               type="button"
               onClick={() => setCollapsed(true)}
-              className="hidden size-8 place-items-center rounded-lg border border-white/15 text-side-ink-2 hover:bg-white/10 hover:text-white lg:grid"
-              aria-label="Ciutkan sidebar"
-              title="Ciutkan sidebar"
+              className="hidden size-8 place-items-center rounded-lg text-muted hover:bg-white/80 hover:text-ink lg:grid"
+              aria-label="Collapse sidebar"
+              title="Collapse sidebar"
             >
               <ChevronsLeft className="size-4" />
             </button>
           )}
         </div>
 
-        {/* Nav sections */}
-        <nav
-          aria-label="Navigasi utama"
-          className="relative flex-1 space-y-4 overflow-y-auto px-3.5 pb-4 [scrollbar-width:thin]"
-        >
+        <nav aria-label="Main navigation" className="flex-1 px-3 pb-1">
           {sections.map((sec) => (
-            <div key={sec.title} className="space-y-0.5">
-              {!collapsed && (
-                <div className="px-3 pt-1 pb-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-[#8fb59d]">{sec.title}</div>
-              )}
+            <div key={sec.title || "main"} className="flex flex-col gap-0.5">
+              {sec.title && !collapsed && <div className="px-3.5 pt-2.5 pb-0.5 text-xs font-bold text-muted">{sec.title}</div>}
+              {sec.title && collapsed && <div className="mx-auto my-1.5 h-px w-8 bg-line" />}
               {sec.items.map((item) => {
                 const { href, label, sub, Icon, external } = item;
                 const active = isNavActive(item, path);
-                const className = `group relative flex items-center gap-3 rounded-[10px] text-sm transition-colors ${
-                  collapsed ? "justify-center px-0 py-2.5" : "min-h-[42px] px-3 py-1.5"
+                const badge = href === "/events" && criticalToday > 0 ? criticalToday : null;
+                const className = `group relative flex min-h-10 items-center gap-3 rounded-[12px] text-[15px] lg:min-h-9 lg:text-[14.5px] whitespace-nowrap transition-colors ${
+                  collapsed ? "justify-center px-0" : "px-3.5"
                 } ${
                   active
-                    ? "bg-lime font-extrabold text-forest-dark hover:bg-lime-2"
-                    : "font-semibold text-[#e4efe7] hover:bg-white/[0.08] hover:text-white"
+                    ? "bg-accent font-extrabold text-white shadow-[0_10px_24px_rgba(110,86,207,0.32)]"
+                    : "font-semibold text-ink-2 hover:bg-white/70"
                 }`;
                 const content = (
                   <>
-                    <Icon
-                      aria-hidden
-                      className={`size-[18px] shrink-0 ${active ? "text-forest-dark" : "text-side-ink-2 group-hover:text-white"}`}
-                    />
+                    <Icon aria-hidden className="size-5 shrink-0" strokeWidth={1.8} />
                     {!collapsed && <span className="min-w-0 flex-1 truncate">{label}</span>}
+                    {badge !== null && (
+                      <span
+                        aria-label={`${badge} critical today`}
+                        className={`grid h-[22px] min-w-[22px] place-items-center rounded-full bg-crit px-[7px] text-[11px] font-black text-white ${
+                          collapsed ? "absolute top-0.5 right-2" : "ml-auto"
+                        }`}
+                      >
+                        {badge}
+                      </span>
+                    )}
                   </>
                 );
                 const title = collapsed ? `${label}${sub ? ` · ${sub}` : ""}` : sub;
@@ -281,98 +318,84 @@ export function CommandCenterShell({
           ))}
         </nav>
 
-        {/* Live status and the user card with sign-out */}
-        <div className={`relative shrink-0 p-3.5 pt-2 ${collapsed ? "flex flex-col items-center gap-2" : "flex flex-col gap-2.5"}`}>
-          <LiveStatusCard collapsed={collapsed} />
+        {/* Site switcher: one site today; switching between sites is on the roadmap. */}
+        <div className={`shrink-0 p-3 pt-2 ${collapsed ? "flex flex-col items-center gap-2" : ""}`}>
           {collapsed ? (
             <>
+              <span
+                title={`${siteName} · switching sites is coming soon`}
+                className="grid size-11 place-items-center rounded-xl bg-violet-100 text-[13px] font-black text-accent"
+              >
+                {initials(siteName)}
+              </span>
               <button
                 type="button"
                 onClick={() => setCollapsed(false)}
-                className="hidden size-9 place-items-center rounded-lg border border-white/15 text-side-ink-2 hover:bg-white/10 lg:grid"
-                aria-label="Perluas sidebar"
-                title="Perluas sidebar"
+                className="hidden size-9 place-items-center rounded-lg text-muted hover:bg-white/80 lg:grid"
+                aria-label="Expand sidebar"
+                title="Expand sidebar"
               >
                 <ChevronsRight className="size-4" />
               </button>
-              <Link
-                href="/account/password"
-                className="grid size-9 place-items-center rounded-lg border border-white/15 text-side-ink-2 hover:bg-white/10"
-                aria-label="Ganti kata sandi"
-                title="Ganti kata sandi"
-              >
-                <KeyRound className="size-4" />
-              </Link>
-              <button
-                type="button"
-                onClick={handleLogout}
-                disabled={logoutMutation.isPending}
-                className="grid size-9 place-items-center rounded-lg border border-white/15 text-side-ink-2 hover:bg-white/10"
-                aria-label="Keluar"
-                title="Keluar"
-              >
-                <LogOut className="size-4" />
-              </button>
             </>
           ) : (
-            <div className="flex items-center gap-2.5 rounded-xl border border-white/[0.12] p-2">
-              <span className="relative grid size-9 shrink-0 place-items-center rounded-full bg-lime text-xs font-extrabold text-forest-dark">
-                {me ? initials(me.name) : "…"}
+            <button
+              type="button"
+              disabled
+              title="Switching sites is coming soon"
+              className="flex w-full cursor-not-allowed items-center gap-3 rounded-2xl border border-ink/[0.06] bg-white/60 p-2.5 text-left"
+            >
+              <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-violet-100 text-[13px] font-black text-accent">
+                {initials(siteName)}
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-[13px] font-bold">{me?.name ?? "Memuat akun…"}</span>
-                {me && <span className="truncate text-xs text-side-ink-2">{ROLE_LABEL[me.role] ?? me.role}</span>}
+                <span className="truncate text-sm font-extrabold text-ink">{siteName}</span>
+                <span className="text-xs text-muted">Switch site · soon</span>
               </span>
-              <Link
-                href="/account/password"
-                onClick={() => setMobileOpen(false)}
-                aria-current={path.startsWith("/account") ? "page" : undefined}
-                className={`grid size-8 shrink-0 place-items-center rounded-lg border border-white/10 hover:bg-white/10 hover:text-white ${
-                  path.startsWith("/account") ? "bg-lime text-forest-dark" : "text-side-ink-2"
-                }`}
-                aria-label="Ganti kata sandi"
-                title="Ganti kata sandi"
-              >
-                <KeyRound className="size-4" />
-              </Link>
-              <button
-                type="button"
-                onClick={handleLogout}
-                disabled={logoutMutation.isPending}
-                className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg border border-white/10 text-side-ink-2 hover:bg-white/10 hover:text-white disabled:opacity-50"
-                aria-label="Keluar"
-                title="Keluar"
-              >
-                <LogOut className="size-4" />
-              </button>
-            </div>
+              <ArrowLeftRight aria-hidden className="size-4 shrink-0 text-muted" />
+            </button>
           )}
         </div>
       </aside>
 
       {/* ── Main column ── */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface/90 px-4 backdrop-blur-md sm:px-6 2xl:px-8">
+      <div className="flex min-w-0 flex-1 flex-col px-4 pt-4 pb-8 sm:px-6 lg:px-1 lg:pt-1">
+        <header className="mb-5 flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
-            className="-ml-1 grid size-10 place-items-center rounded-xl border border-line bg-surface text-forest lg:hidden"
-            aria-label="Buka menu"
+            className={`${GLASS} grid size-11 shrink-0 place-items-center rounded-[14px] text-ink lg:hidden`}
+            aria-label="Open menu"
           >
-            <Menu className="size-4" />
+            <Menu className="size-5" />
           </button>
-          <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-1.5 text-[13px]">
-            <span className="hidden font-medium text-muted sm:inline">{crumb.section}</span>
-            <span aria-hidden className="hidden text-muted sm:inline">/</span>
-            <span className="truncate font-bold text-ink">{crumb.label}</span>
-          </nav>
-          {/* The sidebar status card is hidden on small screens: keep the live warning visible there. */}
-          <span className="lg:hidden">
-            <LivePausedBadge />
-          </span>
+          <div className="flex min-w-0 flex-1 justify-start">
+            <LiveStatusPill />
+          </div>
+          {/* Global search is on the roadmap: shown, but not usable yet. */}
+          <div
+            aria-disabled="true"
+            title="Search is coming soon"
+            className={`${GLASS} hidden h-11 w-[280px] shrink cursor-not-allowed items-center gap-2 rounded-[14px] px-3.5 text-sm font-semibold text-muted md:flex`}
+          >
+            <Search aria-hidden className="size-[18px] shrink-0" />
+            <span className="flex-1 truncate">Search cameras, events, people</span>
+            <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-800">Soon</span>
+          </div>
+          <Link
+            href="/events"
+            aria-label={criticalToday ? `Events, ${criticalToday} critical today` : "Events"}
+            className={`${GLASS} relative grid size-11 shrink-0 place-items-center rounded-[14px] text-ink`}
+          >
+            <Bell aria-hidden className="size-5" strokeWidth={1.8} />
+            {criticalToday > 0 && (
+              <span className="absolute top-2.5 right-[11px] size-2 rounded-full bg-crit shadow-[0_0_0_2px_#fff]" />
+            )}
+          </Link>
+          <UserMenu name={me?.name} role={me?.role} onLogout={handleLogout} loggingOut={logoutMutation.isPending} />
         </header>
 
-        <main className="w-full min-w-0 flex-1 px-4 py-6 sm:px-6 2xl:px-8">
+        <main className="w-full min-w-0 flex-1">
           <DiskBanner />
           <BackendBanner />
           {children}

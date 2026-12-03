@@ -5,11 +5,11 @@ import Link from "next/link";
 import { Car, ArrowRightLeft, Clock, ShieldCheck } from "lucide-react";
 import { useReportsEventStats } from "@/api/generated/reports/reports";
 import { useEventsList } from "@/api/generated/events/events";
-import { Card, PageHeader, Table, Tile, Tiles, Mono } from "@/components/ui";
+import { Badge, Card, PageHeader, Segmented, Table, Tile, Tiles, Mono } from "@/components/ui";
 import { HourlyBars, AreaTabs } from "@/components/client";
 import { CsvLink } from "@/components/CsvLink";
 import { EvidenceButton } from "@/components/EvidenceButton";
-import { AreaNow, AreaSection, AREA_SUBTITLE, AREA_TITLE } from "@/components/area";
+import { AreaNow, AreaSection } from "@/components/area";
 import { fillBuckets } from "@/lib/buckets";
 import { fmtLocalTime, localDayRange, localDaysRange, localHour, siteZoneLabel } from "@/lib/time";
 import { useToday } from "@/lib/useToday";
@@ -17,7 +17,7 @@ import { fmtNum } from "@/lib/util";
 
 const TYPE = "vehicle_crossing";
 const LIST_LIMIT = 200;
-const VEHICLE_LABEL: Record<string, string> = { car: "Mobil", bus: "Bus", motorcycle: "Motor", truck: "Truk / logistik" };
+const VEHICLE_LABEL: Record<string, string> = { car: "Car", bus: "Bus", motorcycle: "Motorcycle", truck: "Truck / logistics" };
 
 export function VehiclesPage({ date: picked }: { date?: string }) {
   const today = useToday();
@@ -126,7 +126,7 @@ export function VehiclesPage({ date: picked }: { date?: string }) {
   const vehicleMatrix = useMemo(() => {
     const matrix: Record<string, { entry: number; exit: number }> = {};
     for (const r of typeDirQuery.data?.rows ?? []) {
-      const vType = (r.group?.["data.vehicleType"] as string) || "lainnya";
+      const vType = (r.group?.["data.vehicleType"] as string) || "other";
       const dir = r.group?.["data.direction"] as string;
       if (!matrix[vType]) matrix[vType] = { entry: 0, exit: 0 };
       if (dir === "ENTRY") matrix[vType].entry += r.count;
@@ -151,140 +151,101 @@ export function VehiclesPage({ date: picked }: { date?: string }) {
 
   return (
     <>
-      <PageHeader
-        title={AREA_TITLE}
-        subtitle={AREA_SUBTITLE}
-        date={date}
-      >
+      <PageHeader title="Gate" subtitle="Vehicles in and out at the gate cameras." date={date}>
         <CsvLink path="/api/v1/exports/events.csv" params={{ ...day, types: TYPE }} />
       </PageHeader>
 
       <AreaTabs />
 
-      {isToday && (
-        <AreaSection title="Sekarang">
-          <AreaNow useCases={["vehicle_gate"]} />
-        </AreaSection>
-      )}
-
-      <AreaSection title={isToday ? "Hari ini" : `Tanggal ${date}`}>
+      <AreaSection title={isToday ? "Today" : `Date ${date}`}>
       <Tiles>
         <Tile
-          label="Masuk"
+          label="In"
           icon={<Car aria-hidden />}
           value={hoursQuery.isLoading ? "…" : fmtNum(totals.entries)}
-          sub="melintasi garis hitung masuk"
+          sub="crossed the entry count line"
         />
         <Tile
-          label="Keluar"
+          label="Out"
           icon={<ArrowRightLeft aria-hidden />}
           value={hoursQuery.isLoading ? "…" : fmtNum(totals.exits)}
-          sub="melintasi garis hitung keluar"
+          sub="crossed the exit count line"
         />
         <Tile
-          label={isToday ? "Di dalam taman" : "Selisih hari itu"}
+          label={isToday ? "Inside now" : "Difference that day"}
           icon={<ShieldCheck aria-hidden />}
           value={hoursQuery.isLoading ? "…" : fmtNum(totals.inside)}
-          sub="masuk − keluar"
+          sub="in − out"
         />
         <Tile
-          label="Jam tersibuk"
+          label="Busiest hour"
           icon={<Clock aria-hidden />}
           value={totals.peakHour !== null ? `${totals.peakHour}:00 ${siteZoneLabel()}` : "—"}
           sub={
             totals.peakHour !== null
-              ? `${fmtNum(totals.peakCount)} kendaraan masuk`
-              : "belum ada lalu lintas"
+              ? `${fmtNum(totals.peakCount)} vehicles in`
+              : "no traffic yet"
           }
         />
       </Tiles>
-
-      <div className="mb-6 grid items-start gap-6 lg:grid-cols-3">
-        <Card
-          title="Kendaraan per jam"
-          className="lg:col-span-2"
-        >
-          <HourlyBars
-            data={hourlyData}
-            series={[
-              { key: "entry", label: "Masuk" },
-              { key: "exit", label: "Keluar" },
-            ]}
-          />
-        </Card>
-
-        <Card
-          title="Jenis kendaraan"
-        >
-          <Table
-            head={["Jenis", "Masuk", "Keluar"]}
-            align={["left", "right", "right"]}
-            rows={Object.entries(vehicleMatrix).map(([vType, counts]) => [
-              <span key="t" className="font-bold text-forest capitalize">
-                {VEHICLE_LABEL[vType] ?? vType}
-              </span>,
-              fmtNum(counts.entry),
-              fmtNum(counts.exit),
-            ])}
-            empty={
-              typeDirQuery.isLoading
-                ? "Memuat…"
-                : Object.keys(vehicleMatrix).length === 0
-                ? "Belum ada kendaraan."
-                : undefined
-            }
-          />
-        </Card>
-      </div>
       </AreaSection>
 
-      <AreaSection title="Riwayat">
-      <div className="grid items-start gap-6 lg:grid-cols-3">
-        <div className="min-w-0 lg:col-span-2">
-          {/* Stream Crossing Log Table with Filters */}
+      <div className="mb-5 grid items-start gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <div className="flex min-w-0 flex-col gap-5">
           <Card
-            title="Log lintasan"
+            title="Vehicles per hour"
+          >
+            <HourlyBars
+              data={hourlyData}
+              series={[
+                { key: "entry", label: "In" },
+                { key: "exit", label: "Out" },
+              ]}
+            />
+          </Card>
+          <Card
+            title="Crossing log"
             subtitle={
               listQuery.data?.nextCursor
-                ? `Menampilkan ${LIST_LIMIT} kendaraan terbaru`
-                : "Diurutkan dari yang terbaru"
+                ? `Showing the latest ${LIST_LIMIT} vehicles`
+                : "Newest first"
             }
             actions={
               <div className="flex flex-wrap items-center gap-2">
-                <select
-                  aria-label="Arah"
+                <Segmented
+                  label="Direction"
                   value={filterDirection}
-                  onChange={(e) => setFilterDirection(e.target.value)}
-                  className="h-9 rounded-[10px] border border-[#cfe0d8] bg-surface px-2.5 text-[13px] font-semibold text-ink focus:border-forest focus:ring-2 focus:ring-lime/40 focus:outline-none"
-                >
-                  <option value="ALL">Semua arah</option>
-                  <option value="ENTRY">Masuk</option>
-                  <option value="EXIT">Keluar</option>
-                </select>
+                  onChange={setFilterDirection}
+                  options={[
+                    { value: "ALL", label: "Both directions" },
+                    { value: "ENTRY", label: "In" },
+                    { value: "EXIT", label: "Out" },
+                  ]}
+                />
 
                 <select
-                  aria-label="Jenis"
+                  aria-label="Type"
                   value={filterVehicleType}
                   onChange={(e) => setFilterVehicleType(e.target.value)}
-                  className="h-9 rounded-[10px] border border-[#cfe0d8] bg-surface px-2.5 text-[13px] font-semibold text-ink focus:border-forest focus:ring-2 focus:ring-lime/40 focus:outline-none"
+                  className="h-[42px] cursor-pointer rounded-xl border border-ink/[0.06] bg-white/[0.65] px-3 text-[13px] font-extrabold text-ink focus:ring-2 focus:ring-accent/30 focus:outline-none"
                 >
-                  <option value="ALL">Semua jenis</option>
-                  <option value="car">Mobil</option>
+                  <option value="ALL">All types</option>
+                  <option value="car">Car</option>
                   <option value="bus">Bus</option>
-                  <option value="motorcycle">Motor</option>
-                  <option value="truck">Truk / logistik</option>
+                  <option value="motorcycle">Motorcycle</option>
+                  <option value="truck">Truck / logistics</option>
                 </select>
               </div>
             }
           >
             <Table
-              head={["Waktu", "Arah", "Jenis", "Kamera", "Tracker", "Bukti"]}
+              head={["Time", "Direction", "Type", "Camera", "Tracker", "Evidence"]}
               rows={(listQuery.data?.rows ?? []).map((e) => [
                 fmtLocalTime(e.time),
                 e.data.direction === "ENTRY" ? (
-                  <span key="dir" className="rounded-full bg-good-bg px-2 py-0.5 text-[11px] font-extrabold text-good">Masuk</span>
+                  <Badge key="dir" tone="violet">In</Badge>
                 ) : (
-                  <span key="dir" className="rounded-full bg-warn-bg px-2 py-0.5 text-[11px] font-extrabold text-gold-ink">Keluar</span>
+                  <Badge key="dir" tone="info">Out</Badge>
                 ),
                 <span key="vtype" className="font-semibold text-ink">
                   {VEHICLE_LABEL[e.data.vehicleType as string] ?? ((e.data.vehicleType as string) || "—")}
@@ -299,34 +260,61 @@ export function VehiclesPage({ date: picked }: { date?: string }) {
                   clipUrl={e.clipUrl}
                   eventId={e.id}
                   evidence={e.evidence}
-                  title={`${e.cameraName ?? e.cameraId ?? "Gerbang"} · ${date} ${fmtLocalTime(e.time)} ${siteZoneLabel()}`}
+                  title={`${e.cameraName ?? e.cameraId ?? "Gate"} · ${date} ${fmtLocalTime(e.time)} ${siteZoneLabel()}`}
                 />,
               ])}
               empty={
                 listQuery.isLoading
-                  ? "Memuat data lintasan..."
+                  ? "Loading crossings…"
                   : (listQuery.data?.rows ?? []).length === 0
-                  ? `Tidak ada lintasan kendaraan yang cocok pada tanggal ${date}.`
+                  ? `No matching vehicle crossings on ${date}.`
                   : undefined
               }
             />
           </Card>
         </div>
 
-        <div>
+        <div className="flex min-w-0 flex-col gap-5">
+          {isToday && (
+            <Card title="Now">
+              <AreaNow useCases={["vehicle_gate"]} />
+            </Card>
+          )}
           <Card
-            title="14 hari terakhir"
-            subtitle="Untuk rekonsiliasi karcis masuk"
+            title="Vehicle types"
           >
             <Table
-              head={["Tanggal", "Masuk", "Keluar"]}
+              head={["Type", "In", "Out"]}
+              align={["left", "right", "right"]}
+              rows={Object.entries(vehicleMatrix).map(([vType, counts]) => [
+                <span key="t" className="font-extrabold text-ink capitalize">
+                  {VEHICLE_LABEL[vType] ?? vType}
+                </span>,
+                fmtNum(counts.entry),
+                fmtNum(counts.exit),
+              ])}
+              empty={
+                typeDirQuery.isLoading
+                  ? "Loading…"
+                  : Object.keys(vehicleMatrix).length === 0
+                  ? "No vehicles yet."
+                  : undefined
+              }
+            />
+          </Card>
+          <Card
+            title="Last 14 days"
+            subtitle="For entry ticket reconciliation"
+          >
+            <Table
+              head={["Date", "In", "Out"]}
               align={["left", "right", "right"]}
               rows={historyDays.map((r) => [
                 <Link
                   key="d"
                   href={r.date === today ? "/vehicles" : `/vehicles?date=${r.date}`}
-                  className={`font-bold transition-colors hover:text-lime-dark hover:underline ${
-                    r.date === date ? "font-extrabold text-forest" : "text-ink-2"
+                  className={`font-bold transition-colors hover:text-accent hover:underline ${
+                    r.date === date ? "font-extrabold text-accent" : "text-ink-2"
                   }`}
                 >
                   {r.date}
@@ -334,12 +322,11 @@ export function VehiclesPage({ date: picked }: { date?: string }) {
                 fmtNum(r.entry),
                 fmtNum(r.exit),
               ])}
-              empty={daysQuery.isLoading ? "Memuat…" : "Tidak ada riwayat."}
+              empty={daysQuery.isLoading ? "Loading…" : "No history."}
             />
           </Card>
         </div>
       </div>
-      </AreaSection>
     </>
   );
 }

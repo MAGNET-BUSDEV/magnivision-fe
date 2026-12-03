@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, CircleDot, Film, Info, OctagonAlert, Play, Save, X, type LucideIcon } from "lucide-react";
 import { useEvidenceKeep } from "@/api/generated/evidence/evidence";
-import { EvidenceStatus, type EventEvidenceDto } from "@/api/generated/zooVisionAPI.schemas";
+import { EvidenceStatus, type EventEvidenceDto } from "@/api/generated/magniVisionAPI.schemas";
 import { ApiError } from "@/api/http";
 import { useMe } from "@/auth/AuthProvider";
 import { roleAtLeast } from "@/auth/roles";
@@ -14,18 +14,18 @@ import { isLiveDataKey } from "@/live";
 const dialogCls =
   "m-auto w-[min(960px,calc(100vw-2rem))] rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl backdrop:bg-black/70";
 const closeBtn =
-  "grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border border-line bg-surface text-forest hover:bg-lime/20";
+  "grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border border-line bg-surface text-forest hover:bg-violet-100";
 
 // `chip` is the short word on the 64 px thumbnail; `label` is the full one in the dialog.
 const EVIDENCE: Record<EventEvidenceDto["status"], { label: string; chip: string; tone: Tone; Icon: LucideIcon; chipCls: string }> = {
-  [EvidenceStatus.KEPT]: { label: "Disimpan", chip: "Disimpan", tone: "good", Icon: CircleCheck, chipCls: "bg-good-bg text-good" },
-  [EvidenceStatus.QUEUED]: { label: "Menyimpan…", chip: "Proses", tone: "info", Icon: Info, chipCls: "bg-info-bg text-info" },
-  [EvidenceStatus.FAILED]: { label: "Gagal", chip: "Gagal", tone: "crit", Icon: OctagonAlert, chipCls: "bg-crit-bg text-crit-ink" },
-  [EvidenceStatus.NO_RECORDING]: { label: "Tanpa rekaman", chip: "Kosong", tone: "off", Icon: CircleDot, chipCls: "bg-off-bg text-muted" },
+  [EvidenceStatus.KEPT]: { label: "Saved", chip: "Saved", tone: "good", Icon: CircleCheck, chipCls: "bg-good-bg text-good" },
+  [EvidenceStatus.QUEUED]: { label: "Saving…", chip: "Saving", tone: "info", Icon: Info, chipCls: "bg-info-bg text-info" },
+  [EvidenceStatus.FAILED]: { label: "Failed", chip: "Failed", tone: "crit", Icon: OctagonAlert, chipCls: "bg-crit-bg text-crit-ink" },
+  [EvidenceStatus.NO_RECORDING]: { label: "No recording", chip: "None", tone: "off", Icon: CircleDot, chipCls: "bg-off-bg text-muted" },
 };
 
 // An event's evidence from its row's snapshotUrl and clipUrl. Both are /media URLs behind the session.
-// A clip that fails to load (404 RECORDING_NOT_AVAILABLE, or the recording is gone) shows "Rekaman tidak tersedia".
+// A clip that fails to load (404 RECORDING_NOT_AVAILABLE, or the recording is gone) shows "Recording not available".
 // With `eventId` and `evidence` it also shows the kept-clip status, and a MANAGER can keep the clip by hand.
 export function EvidenceButton({
   snapshotUrl,
@@ -52,7 +52,7 @@ export function EvidenceButton({
         setKept({ from: evidence?.status ?? null, value: { status: r.status, reason: r.reason } });
         void queryClient.invalidateQueries({ predicate: (q) => isLiveDataKey(q.queryKey) });
       },
-      onError: (err) => setKeepError(err instanceof ApiError && err.message ? err.message : "Gagal menyimpan bukti."),
+      onError: (err) => setKeepError(err instanceof ApiError && err.message ? err.message : "Could not save the evidence."),
     },
   });
   const shown = kept && kept.from === (evidence?.status ?? null) ? kept.value : (evidence ?? null);
@@ -78,7 +78,7 @@ export function EvidenceButton({
           setOpen(true);
           dialog.current?.showModal();
         }}
-        aria-label={`Lihat bukti kejadian ${title}`}
+        aria-label={`View event evidence ${title}`}
         className="group relative block h-10 w-16 cursor-pointer overflow-hidden rounded-lg border border-line bg-surface-2 hover:ring-2 hover:ring-lime"
       >
         {snapshotUrl && !snapshotFailed ? (
@@ -89,7 +89,7 @@ export function EvidenceButton({
         )}
         {status && (
           <span
-            title={`Bukti: ${status.label}`}
+            title={`Evidence: ${status.label}`}
             className={`absolute left-0.5 top-0.5 inline-flex max-w-[calc(100%-4px)] items-center gap-0.5 rounded px-1 text-[10px] leading-4 font-bold ${status.chipCls}`}
           >
             <status.Icon aria-hidden className="size-2.5 shrink-0" />
@@ -117,9 +117,9 @@ export function EvidenceButton({
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <h2 className="text-sm font-extrabold text-forest">{title}</h2>
-                {status && <Badge tone={status.tone}>{`Bukti: ${status.label}`}</Badge>}
+                {status && <Badge tone={status.tone}>{`Evidence: ${status.label}`}</Badge>}
               </div>
-              <button type="button" onClick={() => dialog.current?.close()} aria-label="Tutup" className={closeBtn}>
+              <button type="button" onClick={() => dialog.current?.close()} aria-label="Close" className={closeBtn}>
                 <X aria-hidden className="size-4" />
               </button>
             </div>
@@ -128,20 +128,20 @@ export function EvidenceButton({
                 <figure className="grid gap-1.5">
                   {snapshotFailed ? (
                     <div className="grid aspect-video place-items-center rounded-xl bg-surface-2 p-4 text-center text-xs font-bold text-ink-2">
-                      Snapshot tidak tersedia
+                      Snapshot not available
                     </div>
                   ) : (
                     // eslint-disable-next-line @next/next/no-img-element -- a session-protected JPEG from the API
                     <img src={snapshotUrl} alt={`Snapshot ${title}`} className="w-full rounded-xl bg-black" />
                   )}
-                  <figcaption className="text-xs font-semibold text-muted">Snapshot saat kejadian (anotasi AI)</figcaption>
+                  <figcaption className="text-xs font-semibold text-muted">Snapshot at the time of the event (AI annotations)</figcaption>
                 </figure>
               )}
               {clipUrl && (
                 <figure className="grid gap-1.5">
                   {clipFailed ? (
                     <div className="grid aspect-video place-items-center rounded-xl bg-surface-2 p-4 text-center text-xs font-bold text-ink-2">
-                      Rekaman tidak tersedia
+                      Recording not available
                     </div>
                   ) : (
                     <video
@@ -154,7 +154,7 @@ export function EvidenceButton({
                       className="w-full rounded-xl bg-black"
                     />
                   )}
-                  <figcaption className="text-xs font-semibold text-muted">Klip rekaman di sekitar waktu kejadian</figcaption>
+                  <figcaption className="text-xs font-semibold text-muted">Recorded clip around the time of the event</figcaption>
                 </figure>
               )}
             </div>
@@ -165,10 +165,10 @@ export function EvidenceButton({
                   type="button"
                   disabled={keep.isPending}
                   onClick={() => eventId && keep.mutate({ id: eventId })}
-                  className="inline-flex items-center gap-2 rounded-xl bg-forest px-5 py-2 text-xs font-extrabold text-white shadow-md hover:bg-forest-dark disabled:opacity-50"
+                  className="inline-flex items-center gap-2 min-h-11 rounded-xl bg-accent px-[18px] text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(110,86,207,0.32)] transition hover:bg-accent-hover disabled:opacity-50"
                 >
                   <Save aria-hidden className="size-4" />
-                  {keep.isPending ? "Menyimpan..." : "Simpan bukti"}
+                  {keep.isPending ? "Saving…" : "Save evidence"}
                 </button>
               </div>
             )}

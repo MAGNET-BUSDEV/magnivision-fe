@@ -4,7 +4,7 @@ import { useState, useRef } from "react";
 import Link from "next/link";
 import { CameraTabs } from "@/components/client";
 import {
-  ArrowLeft,
+  Video,
   Save,
   History,
   RotateCcw,
@@ -30,15 +30,16 @@ import { useStatus } from "@/live";
 import { useMe } from "@/auth/AuthProvider";
 import { roleAtLeast, type Role } from "@/auth/roles";
 import { RequireRole } from "@/auth/RequireRole";
-import { PageHeader, Card } from "@/components/ui";
+import { BTN_SECONDARY, PageHeader, Card } from "@/components/ui";
 import { ApiError } from "@/api/http";
 import { fmtLocalTime, siteZoneLabel } from "@/lib/time";
+import { cameraUseCases, primaryUseCase, readUseCaseStatus } from "@/lib/camera-usecases";
 import { useQueryClient } from "@tanstack/react-query";
 import type {
   CameraViewDto,
   ConfigVersionDto,
   UseCaseDto,
-} from "@/api/generated/zooVisionAPI.schemas";
+} from "@/api/generated/magniVisionAPI.schemas";
 import {
   clampPoint,
   isValidPolygon,
@@ -52,6 +53,7 @@ interface ZoneEditorInnerProps {
   camera: CameraViewDto;
   initialConfig: ConfigVersionDto;
   usecase?: UseCaseDto;
+  useCaseId: string;
   userRole: Role;
   refetchConfig: () => Promise<unknown>;
 }
@@ -61,12 +63,14 @@ function ZoneEditorInner({
   camera,
   initialConfig,
   usecase,
+  useCaseId,
   userRole,
   refetchConfig,
 }: ZoneEditorInnerProps) {
   const queryClient = useQueryClient();
   const { cameras: liveStatus } = useStatus();
-  const cameraLive = liveStatus[id];
+  // Contract v0.8: the engine reports applied version and rejection per use case.
+  const cameraLive = readUseCaseStatus(liveStatus[id], useCaseId);
 
   // Local state for settings editing
   const [settings, setSettings] = useState<Record<string, unknown>>(
@@ -125,18 +129,19 @@ function ZoneEditorInner({
         setSaveState("SAVED");
         setSaveErrorMessage(null);
         setSaveNote("");
-        queryClient.invalidateQueries({ queryKey: [`/api/v1/cameras/${id}/config`] });
-        queryClient.invalidateQueries({ queryKey: [`/api/v1/cameras/${id}/config/versions`] });
+        queryClient.invalidateQueries({ queryKey: [`/api/v1/cameras/${id}/usecases/${useCaseId}/config`] });
+        queryClient.invalidateQueries({ queryKey: [`/api/v1/cameras/${id}/usecases/${useCaseId}/config/versions`] });
+        queryClient.invalidateQueries({ queryKey: ["/api/v1/cameras"] });
       },
       onError: (err) => {
         if (err instanceof ApiError) {
           if (err.code === "STALE_VERSION" || err.statusCode === 409) {
             setStaleModalOpen(true);
           } else {
-            setSaveErrorMessage(err.message || "Gagal menyimpan konfigurasi zona.");
+            setSaveErrorMessage(err.message || "Could not save the zone configuration.");
           }
         } else {
-          setSaveErrorMessage("Terjadi kesalahan sistem saat menyimpan.");
+          setSaveErrorMessage("Something went wrong while saving.");
         }
       },
     },
@@ -150,20 +155,22 @@ function ZoneEditorInner({
         setBaseVersion(res.version);
         setSaveState("SAVED");
         setHistoryOpen(false);
-        queryClient.invalidateQueries({ queryKey: [`/api/v1/cameras/${id}/config`] });
-        queryClient.invalidateQueries({ queryKey: [`/api/v1/cameras/${id}/config/versions`] });
+        queryClient.invalidateQueries({ queryKey: [`/api/v1/cameras/${id}/usecases/${useCaseId}/config`] });
+        queryClient.invalidateQueries({ queryKey: [`/api/v1/cameras/${id}/usecases/${useCaseId}/config/versions`] });
+        queryClient.invalidateQueries({ queryKey: ["/api/v1/cameras"] });
       },
       onError: (err) => {
         if (err instanceof ApiError) {
-          setSaveErrorMessage(`Gagal rollback: ${err.message}`);
+          setSaveErrorMessage(`Rollback failed: ${err.message}`);
         }
       },
     },
   });
 
-  const versionsQuery = useCameraConfigList(id, { query: { enabled: historyOpen } });
+  const versionsQuery = useCameraConfigList(id, useCaseId, { query: { enabled: historyOpen } });
   const versionDetailQuery = useCameraConfigGet(
     id,
+    useCaseId,
     selectedHistoryVersion ?? 0,
     { query: { enabled: historyOpen && selectedHistoryVersion !== null } }
   );
@@ -241,14 +248,14 @@ function ZoneEditorInner({
       if (node.type === "polygon") {
         const pts = getNestedValue(settings, node.path) as Point[];
         if (pts && pts.length > 0 && !isValidPolygon(pts)) {
-          setSaveErrorMessage(`Poligon untuk "${node.title}" harus memiliki minimal 3 titik koordinat.`);
+          setSaveErrorMessage(`The polygon for "${node.title}" needs at least 3 points.`);
           return;
         }
       } else if (node.type === "polygon-list") {
         const list = (getNestedValue(settings, node.path) as Array<{ id: string; name: string; polygon: Point[] }>) || [];
         for (const item of list) {
           if (item.polygon && item.polygon.length > 0 && !isValidPolygon(item.polygon)) {
-            setSaveErrorMessage(`Poligon untuk item "${item.name}" harus memiliki minimal 3 titik koordinat.`);
+            setSaveErrorMessage(`The polygon for "${item.name}" needs at least 3 points.`);
             return;
           }
         }
@@ -257,6 +264,7 @@ function ZoneEditorInner({
 
     saveMutation.mutate({
       id,
+      useCase: useCaseId,
       data: {
         baseVersion,
         settings,
@@ -281,24 +289,38 @@ function ZoneEditorInner({
 
   return (
     <>
-      <Link
-        href="/config/cameras"
-        className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-bold text-muted transition hover:text-forest"
-      >
-        <ArrowLeft className="size-4" />
-        Semua kamera
-      </Link>
-
       <PageHeader
-        tag={`Konfigurasi v${baseVersion}`}
+        crumbs={[{ label: "Cameras", href: "/config/cameras" }, { label: camera?.name ?? id }]}
+        tag={`v${baseVersion}`}
         title={camera?.name ?? id}
-        subtitle={`Zona dan ambang batas · ${usecase?.label ?? camera?.useCase ?? ""}`}
-      />
+        subtitle={`${id}${camera?.area ? `, ${camera.area} area` : ""}, ${usecase?.label ?? useCaseId}. Active version v${baseVersion}.`}
+      >
+        <Link href={`/live?cam=${encodeURIComponent(id)}`} className={BTN_SECONDARY}>
+          <Video aria-hidden className="size-[18px]" /> View live
+        </Link>
+      </PageHeader>
       <CameraTabs id={id} />
+      {cameraUseCases(camera).length > 1 && (
+        <nav aria-label="Use case" className="mb-4 flex flex-wrap gap-2">
+          {cameraUseCases(camera).map((u) => (
+            <Link
+              key={u.useCase}
+              href={`/config/cameras/${encodeURIComponent(id)}/zones?useCase=${encodeURIComponent(u.useCase)}`}
+              aria-current={u.useCase === useCaseId ? "page" : undefined}
+              className={`inline-flex min-h-10 items-center rounded-full px-4 text-sm font-extrabold ${
+                u.useCase === useCaseId ? "bg-ink text-white" : "border border-ink/10 bg-white/70 text-ink-2 hover:bg-white"
+              }`}
+            >
+              {u.useCase}
+              {!u.enabled && <span className="ml-1.5 text-xs font-semibold opacity-70">off</span>}
+            </Link>
+          ))}
+        </nav>
+      )}
 
       {/* Save bar: status of the last save, version history, save */}
-      <div className="sticky top-14 z-20 -mx-1 mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface/95 px-3 py-2.5 shadow-[0_6px_16px_rgba(19,36,26,0.06)] backdrop-blur">
-        <span className="px-1 text-xs font-medium text-muted">Simpan membuat versi baru, lalu engine menerapkannya.</span>
+      <div className="sticky top-14 z-20 lg:top-[84px] -mx-1 mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface/95 px-3 py-2.5 shadow-[0_6px_16px_rgba(27,26,46,0.06)] backdrop-blur">
+        <span className="px-1 text-xs font-medium text-muted">Saving creates a new version, then the engine applies it.</span>
         <div className="flex flex-wrap items-center gap-2">
           {effectiveSaveState === "APPLIED" && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-good/25 bg-good-bg px-3 py-1 text-xs font-extrabold text-good">
@@ -307,15 +329,15 @@ function ZoneEditorInner({
             </span>
           )}
           {effectiveSaveState === "SAVED" && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-lime/40 bg-lime/20 px-3 py-1 text-xs font-extrabold text-forest">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-200 bg-violet-100 px-3 py-1 text-xs font-extrabold text-forest">
               <Clock className="size-3.5 animate-spin text-forest" />
-              Tersimpan · Menerapkan ke Mesin AI...
+              Saved · applying to the AI engine…
             </span>
           )}
           {effectiveSaveState === "REJECTED" && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-crit/25 bg-crit-bg px-3 py-1 text-xs font-bold text-crit-ink">
               <AlertCircle className="size-3.5 text-crit" />
-              Ditolak: {effectiveErrorMessage}
+              Rejected: {effectiveErrorMessage}
             </span>
           )}
 
@@ -325,20 +347,20 @@ function ZoneEditorInner({
               setHistoryOpen(true);
               setSelectedHistoryVersion(null);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink-2 shadow-sm transition hover:border-lime hover:bg-lime/10"
+            className="inline-flex items-center gap-1.5 min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink-2 shadow-sm transition hover:border-violet-200 hover:bg-violet-50"
           >
             <History className="size-4" />
-            Riwayat Versi (v{baseVersion})
+            Version history (v{baseVersion})
           </button>
 
           <button
             type="button"
             disabled={saveMutation.isPending}
             onClick={handleSave}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-4 py-2 text-xs font-extrabold text-white shadow-md transition hover:bg-forest-dark hover:shadow-lg disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 min-h-11 rounded-xl bg-accent px-[18px] text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(110,86,207,0.32)] transition hover:bg-accent-hover disabled:opacity-50"
           >
             <Save className="size-4" />
-            {saveMutation.isPending ? "Menyimpan..." : "Simpan Konfigurasi"}
+            {saveMutation.isPending ? "Saving…" : "Save configuration"}
           </button>
         </div>
       </div>
@@ -356,8 +378,8 @@ function ZoneEditorInner({
         {/* Left: 16:9 Canvas & Interactive Drawing Area */}
         <div className="lg:col-span-8 space-y-4">
           <Card
-            title="Kanvas Visualisasi Kamera CCTV"
-            subtitle="Klik pada kanvas untuk menambah titik koordinat poligon atau garis tripwire"
+            title="Camera canvas"
+            subtitle="Click the canvas to add polygon points or a tripwire line"
             actions={
               <button
                 type="button"
@@ -368,7 +390,7 @@ function ZoneEditorInner({
                 className="inline-flex items-center gap-1 text-[11px] font-bold text-muted hover:text-forest"
               >
                 <RefreshCw className="size-3" />
-                Segarkan Frame
+                Refresh frame
               </button>
             }
           >
@@ -376,7 +398,7 @@ function ZoneEditorInner({
             <div
               ref={canvasRef}
               onClick={handleCanvasClick}
-              className="group relative aspect-video w-full cursor-crosshair overflow-hidden rounded-2xl border-2 border-dashed border-line bg-[#141b17] select-none"
+              className="group relative aspect-video w-full cursor-crosshair overflow-hidden rounded-2xl border-2 border-dashed border-line bg-[#14132a] select-none"
             >
               {/* Background Frame Image */}
               {!frameError ? (
@@ -388,13 +410,13 @@ function ZoneEditorInner({
                   className="absolute inset-0 size-full object-contain pointer-events-none"
                 />
               ) : (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#141b17]/90 text-[#a8b2ac] p-4 text-center pointer-events-none">
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#14132a]/90 text-[#a3a7bd] p-4 text-center pointer-events-none">
                   <div className="rounded-full bg-white/10 p-3 mb-2">
-                    <Maximize2 className="size-6 text-[#a8b2ac]" />
+                    <Maximize2 className="size-6 text-[#a3a7bd]" />
                   </div>
-                  <span className="text-xs font-extrabold text-[#dde7e0]">Belum ada gambar dari kamera</span>
+                  <span className="text-xs font-extrabold text-[#e1e3ee]">No image from the camera yet</span>
                   <span className="text-[10px] text-muted mt-1 max-w-sm">
-                    Kamera belum mengirimkan frame atau sedang offline. Anda tetap dapat menggambar zona pada kanvas 16:9 ini.
+                    The camera hasn&apos;t sent a frame yet or is offline. You can still draw zones on this 16:9 canvas.
                   </span>
                 </div>
               )}
@@ -403,8 +425,8 @@ function ZoneEditorInner({
               <svg className="absolute inset-0 size-full pointer-events-none">
                 {geometryNodes.map((node) => {
                   const isCurrent = node.path.join(".") === selectedGeoPath;
-                  const nodeColor = isCurrent ? "#84cc16" : "#0284c7"; // lime vs sky
-                  const fillColor = isCurrent ? "rgba(132, 204, 22, 0.25)" : "rgba(2, 132, 199, 0.15)";
+                  const nodeColor = isCurrent ? "#9b8af0" : "#0284c7"; // lime vs sky
+                  const fillColor = isCurrent ? "rgba(110, 86, 207, 0.25)" : "rgba(2, 132, 199, 0.15)";
 
                   if (node.type === "polygon") {
                     const pts = (getNestedValue(settings, node.path) as Point[]) || [];
@@ -519,14 +541,14 @@ function ZoneEditorInner({
             {/* Drawing Controls toolbar */}
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line/60 pt-3">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-extrabold uppercase text-ink-2">Geometri Aktif:</span>
+                <span className="text-xs font-extrabold uppercase text-ink-2">Active shape:</span>
                 <select
                   value={selectedGeoPath}
                   onChange={(e) => {
                     setSelectedGeoPath(e.target.value);
                     setSelectedListItemId(null);
                   }}
-                  className="rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-bold text-forest focus:border-lime focus:outline-none"
+                  className="rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-bold text-forest focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
                 >
                   {geometryNodes.map((n) => (
                     <option key={n.path.join(".")} value={n.path.join(".")}>
@@ -548,16 +570,16 @@ function ZoneEditorInner({
                             updateNestedValue(activePathArray, pts.slice(0, -1));
                           }
                         }}
-                        className="rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-bold text-ink-2 hover:bg-surface-2"
+                        className="min-h-10 rounded-xl border border-ink/10 bg-white px-3 py-1.5 text-sm font-semibold text-ink-2 hover:bg-surface-2"
                       >
-                        Hapus Titik Terakhir
+                        Remove last point
                       </button>
                       <button
                         type="button"
                         onClick={() => updateNestedValue(activePathArray, [])}
                         className="rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-bold text-crit hover:bg-crit-bg"
                       >
-                        Reset Poligon
+                        Reset polygon
                       </button>
                     </>
                   )}
@@ -568,7 +590,7 @@ function ZoneEditorInner({
                       onClick={() => updateNestedValue(activePathArray, {})}
                       className="rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-bold text-crit hover:bg-crit-bg"
                     >
-                      Reset Garis
+                      Reset line
                     </button>
                   )}
                 </div>
@@ -579,8 +601,8 @@ function ZoneEditorInner({
           {/* Polygon-List Sub-Manager (e.g. Restaurant Tables) */}
           {activeNode?.type === "polygon-list" && (
             <Card
-              title={`Daftar ${activeNode.title}`}
-              subtitle="Kelola poligon per item (tambah, namai ulang, atau hapus zona)"
+              title={`${activeNode.title} list`}
+              subtitle="Manage a polygon per item (add, rename or remove zones)"
               actions={
                 <button
                   type="button"
@@ -590,16 +612,16 @@ function ZoneEditorInner({
                     const newId = generateZoneId("table", existingIds);
                     const newItem = {
                       id: newId,
-                      name: `Meja ${list.length + 1}`,
+                      name: `Table ${list.length + 1}`,
                       polygon: [],
                     };
                     updateNestedValue(activePathArray, [...list, newItem]);
                     setSelectedListItemId(newId);
                   }}
-                  className="inline-flex items-center gap-1 rounded-xl bg-forest px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-forest-dark"
+                  className="inline-flex items-center gap-1 rounded-xl bg-forest px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-accent-hover"
                 >
                   <Plus className="size-3.5" />
-                  Tambah Item
+                  Add item
                 </button>
               }
             >
@@ -615,7 +637,7 @@ function ZoneEditorInner({
                       className={`cursor-pointer rounded-2xl border p-3 transition ${
                         isSelected
                           ? "border-good bg-good-bg shadow-sm"
-                          : "border-line bg-surface hover:border-lime/40"
+                          : "border-line bg-surface hover:border-violet-200"
                       }`}
                     >
                       <div className="flex items-center justify-between">
@@ -639,7 +661,7 @@ function ZoneEditorInner({
 
                       <div className="mt-1 flex items-center justify-between text-[11px] text-muted">
                         <span className="font-mono">{item.id}</span>
-                        <span>{ptsCount} Titik</span>
+                        <span>{ptsCount} points</span>
                       </div>
                     </div>
                   );
@@ -652,8 +674,8 @@ function ZoneEditorInner({
         {/* Right: Dynamic Settings & Threshold Form */}
         <div className="lg:col-span-4 space-y-4">
           <Card
-            title="Ambang Batas & Logika Deteksi"
-            subtitle="Parameter analitik dari skema use-case resmi"
+            title="Thresholds and detection logic"
+            subtitle="Analytics parameters from the use case's schema"
           >
             <div className="space-y-4">
               {Boolean(settingsSchema["properties"]) &&
@@ -668,12 +690,12 @@ function ZoneEditorInner({
                     return (
                       <div key={propKey} className="rounded-2xl border border-line/60 bg-surface-2 p-3">
                         <div className="flex items-center justify-between">
-                          <label className="text-xs font-extrabold uppercase tracking-wider text-ink-2">
+                          <label className="text-[13px] font-extrabold text-ink">
                             {String(propVal["title"] || propKey)}
                           </label>
                           {!isAllowed && (
                             <span className="rounded-md bg-warn-bg px-1.5 py-0.5 text-[9px] font-bold text-gold-ink">
-                              Butuh {minRole}
+                              Needs {minRole}
                             </span>
                           )}
                         </div>
@@ -694,9 +716,9 @@ function ZoneEditorInner({
                                 onChange={(e) =>
                                   setSettings((prev) => ({ ...prev, [propKey]: e.target.checked }))
                                 }
-                                className="size-4 rounded border-line text-forest focus:ring-lime disabled:opacity-50"
+                                className="size-4 rounded border-line text-forest focus:ring-accent/30 disabled:opacity-50"
                               />
-                              <span className="text-xs font-bold text-ink">Aktif</span>
+                              <span className="text-xs font-bold text-ink">Active</span>
                             </label>
                           ) : propType === "number" || propType === "integer" ? (
                             <input
@@ -711,7 +733,7 @@ function ZoneEditorInner({
                                   [propKey]: e.target.value === "" ? 0 : Number(e.target.value),
                                 }))
                               }
-                              className="w-full rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-bold text-ink disabled:bg-surface-3 disabled:text-muted focus:border-lime focus:outline-none"
+                              className="w-full min-h-10 rounded-xl border border-ink/10 bg-white px-3 py-1.5 text-sm font-semibold text-ink disabled:bg-surface-3 disabled:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
                             />
                           ) : (
                             <input
@@ -721,7 +743,7 @@ function ZoneEditorInner({
                               onChange={(e) =>
                                 setSettings((prev) => ({ ...prev, [propKey]: e.target.value }))
                               }
-                              className="w-full rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-bold text-ink disabled:bg-surface-3 disabled:text-muted focus:border-lime focus:outline-none"
+                              className="w-full min-h-10 rounded-xl border border-ink/10 bg-white px-3 py-1.5 text-sm font-semibold text-ink disabled:bg-surface-3 disabled:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
                             />
                           )}
                         </div>
@@ -730,16 +752,16 @@ function ZoneEditorInner({
                   })}
 
               <div className="pt-2">
-                <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                  Catatan Perubahan (Opsional)
+                <label className="block text-[13px] font-extrabold text-ink">
+                  Change note (optional)
                 </label>
                 <textarea
                   rows={2}
                   maxLength={500}
                   value={saveNote}
                   onChange={(e) => setSaveNote(e.target.value)}
-                  placeholder="Misal: Penyesuaian garis tripwire setelah reposisi CCTV..."
-                  className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-medium text-ink placeholder:text-muted focus:border-lime focus:outline-none"
+                  placeholder="e.g. Moved the tripwire after the camera was repositioned"
+                  className="mt-1.5 min-h-11 w-full rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
                 />
               </div>
             </div>
@@ -749,12 +771,12 @@ function ZoneEditorInner({
 
       {/* History and Rollback Modal */}
       {historyOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-2xl rounded-2xl border border-line bg-surface p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(27,26,46,0.35)] p-4">
+          <div className="w-full max-w-2xl rounded-3xl border border-white/80 bg-white p-6 shadow-[0_24px_60px_rgba(27,26,46,0.22)]">
             <div className="flex items-center justify-between border-b border-line pb-4">
               <div className="flex items-center gap-2">
                 <History className="size-5 text-forest" />
-                <h3 className="text-base font-extrabold text-ink">Riwayat Versi Konfigurasi Kamera</h3>
+                <h3 className="text-base font-extrabold text-ink">Camera configuration history</h3>
               </div>
               <button
                 type="button"
@@ -767,9 +789,9 @@ function ZoneEditorInner({
 
             <div className="mt-4 max-h-96 overflow-y-auto space-y-3">
               {versionsQuery.isLoading ? (
-                <div className="py-8 text-center text-xs font-bold text-muted">Memuat riwayat...</div>
+                <div className="py-8 text-center text-xs font-bold text-muted">Loading history…</div>
               ) : (versionsQuery.data ?? []).length === 0 ? (
-                <div className="py-8 text-center text-xs font-bold text-muted">Belum ada riwayat konfigurasi.</div>
+                <div className="py-8 text-center text-xs font-bold text-muted">No configuration history yet.</div>
               ) : (
                 (versionsQuery.data ?? []).map((ver) => {
                   const isCurrent = ver.version === baseVersion;
@@ -788,10 +810,10 @@ function ZoneEditorInner({
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <span className="text-sm font-extrabold text-forest">Versi {ver.version}</span>
+                          <span className="text-sm font-extrabold text-accent">Version {ver.version}</span>
                           {isCurrent && (
                             <span className="rounded-full bg-forest px-2 py-0.5 text-[10px] font-bold text-white">
-                              Aktif
+                              Active
                             </span>
                           )}
                         </div>
@@ -804,7 +826,7 @@ function ZoneEditorInner({
                             }
                             className="text-xs font-bold text-forest hover:underline"
                           >
-                            {isSelected ? "Tutup Diff" : "Lihat Perubahan"}
+                            {isSelected ? "Hide diff" : "View changes"}
                           </button>
 
                           {!isCurrent && (
@@ -814,10 +836,11 @@ function ZoneEditorInner({
                               onClick={() =>
                                 rollbackMutation.mutate({
                                   id,
+                                  useCase: useCaseId,
                                   data: { baseVersion, version: ver.version },
                                 })
                               }
-                              className="inline-flex items-center gap-1 rounded-xl bg-lime-dark px-3 py-1 text-xs font-extrabold text-forest hover:bg-lime"
+                              className="inline-flex items-center gap-1 rounded-xl bg-accent px-3 py-1 text-xs font-extrabold text-white hover:bg-accent-hover"
                             >
                               <RotateCcw className="size-3" />
                               Rollback
@@ -827,8 +850,8 @@ function ZoneEditorInner({
                       </div>
 
                       <div className="mt-2 text-xs text-muted flex items-center gap-4">
-                        <span>Oleh: {ver.author?.name ?? "Sistem"}</span>
-                        <span>Waktu: {fmtLocalTime(ver.createdAt)} {siteZoneLabel()}</span>
+                        <span>By: {ver.author?.name ?? "System"}</span>
+                        <span>Time: {fmtLocalTime(ver.createdAt)} {siteZoneLabel()}</span>
                       </div>
 
                       {ver.note && (
@@ -839,9 +862,9 @@ function ZoneEditorInner({
 
                       {/* Version Diff View */}
                       {isSelected && versionDetailQuery.data && (
-                        <div className="mt-3 rounded-xl border border-line bg-forest-dark p-3 text-xs font-mono text-[#dde7e0]">
+                        <div className="mt-3 rounded-xl border border-line bg-forest-dark p-3 text-xs font-mono text-[#e1e3ee]">
                           <div className="text-[11px] font-bold text-muted mb-2">
-                            Perubahan dari versi sebelumnya:
+                            Changes from the previous version:
                           </div>
                           {versionDetailQuery.data.changes && versionDetailQuery.data.changes.length > 0 ? (
                             versionDetailQuery.data.changes.map((ch, idx) => (
@@ -852,7 +875,7 @@ function ZoneEditorInner({
                               </div>
                             ))
                           ) : (
-                            <div className="text-muted">Tidak ada perbedaan data tercatat.</div>
+                            <div className="text-muted">No differences recorded.</div>
                           )}
                         </div>
                       )}
@@ -867,29 +890,29 @@ function ZoneEditorInner({
 
       {/* Stale Version Conflict Modal */}
       {staleModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(27,26,46,0.35)] p-4">
+          <div className="w-full max-w-md rounded-3xl border border-white/80 bg-white p-6 shadow-[0_24px_60px_rgba(27,26,46,0.22)]">
             <div className="flex items-center gap-3 text-gold-ink">
               <AlertCircle className="size-6" />
-              <h3 className="text-base font-extrabold text-ink">Konflik Versi (Stale Version)</h3>
+              <h3 className="text-base font-extrabold text-ink">Version conflict</h3>
             </div>
             <p className="mt-3 text-xs font-semibold text-ink-2 leading-relaxed">
-              Konfigurasi kamera ini telah diperbarui oleh pengguna lain saat Anda membuka halaman. Untuk menghindari penimpaan konfigurasi yang tidak disengaja, silakan muat ulang versi terbaru.
+              Someone else updated this camera while you had the page open. Reload the latest version so you don&apos;t overwrite their changes.
             </p>
             <div className="mt-6 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setStaleModalOpen(false)}
-                className="rounded-xl border border-line px-4 py-2 text-xs font-bold text-ink-2 hover:bg-surface-2"
+                className="min-h-11 rounded-xl border border-ink/10 bg-white/[0.72] px-[18px] text-sm font-extrabold text-ink transition hover:bg-white"
               >
-                Batal
+                Cancel
               </button>
               <button
                 type="button"
                 onClick={handleReloadLatest}
-                className="rounded-xl bg-forest px-4 py-2 text-xs font-extrabold text-white hover:bg-forest-dark"
+                className="min-h-11 rounded-xl bg-accent px-[18px] text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(110,86,207,0.32)] transition hover:bg-accent-hover"
               >
-                Muat Ulang Versi Terbaru
+                Reload latest version
               </button>
             </div>
           </div>
@@ -899,37 +922,50 @@ function ZoneEditorInner({
   );
 }
 
-export function ZoneEditorPage({ id }: { id: string }) {
+export function ZoneEditorPage({ id, useCase: wanted }: { id: string; useCase?: string }) {
   const { me } = useMe();
   const userRole = (me?.role ?? "USER") as Role;
 
   const cameraQuery = useCamerasGet(id);
-  const configQuery = useCameraConfigActive(id);
+  const camera = cameraQuery.data;
+  // Which attached use case to edit: `?useCase=` when it is attached, else the camera's primary one.
+  const useCaseId =
+    camera && wanted && cameraUseCases(camera).some((u) => u.useCase === wanted) ? wanted : camera ? primaryUseCase(camera) : null;
+  const configQuery = useCameraConfigActive(id, useCaseId ?? "", { query: { enabled: Boolean(useCaseId) } });
   const usecasesQuery = useUsecasesList();
 
-  const camera = cameraQuery.data;
   const config = configQuery.data;
-  const usecase = (usecasesQuery.data ?? []).find((u) => u.id === camera?.useCase);
+  const usecase = (usecasesQuery.data ?? []).find((u) => u.id === useCaseId);
 
   return (
     <RequireRole min="MANAGER">
-      {cameraQuery.isLoading || configQuery.isLoading ? (
+      {camera && !useCaseId ? (
         <Card>
-          <div className="py-12 text-center text-xs font-bold text-muted">Memuat editor zona...</div>
+          <div className="flex flex-col items-center gap-3 py-12 text-center text-sm text-muted">
+            This camera has no use case yet, so there are no zones to draw.
+            <Link href={`/operational/${encodeURIComponent(id)}`} className="font-extrabold text-accent hover:underline">
+              Add a use case
+            </Link>
+          </div>
+        </Card>
+      ) : cameraQuery.isLoading || configQuery.isLoading ? (
+        <Card>
+          <div className="py-12 text-center text-xs font-bold text-muted">Loading zone editor…</div>
         </Card>
       ) : !camera || !config ? (
         <Card>
           <div className="py-12 text-center text-xs font-bold text-crit">
-            Kamera atau konfigurasi tidak ditemukan.
+            Camera or configuration not found.
           </div>
         </Card>
       ) : (
         <ZoneEditorInner
-          key={`${id}-${config.version}`}
+          key={`${id}-${useCaseId}-${config.version}`}
           id={id}
           camera={camera}
           initialConfig={config}
           usecase={usecase}
+          useCaseId={useCaseId as string}
           userRole={userRole}
           refetchConfig={() => configQuery.refetch()}
         />

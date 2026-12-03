@@ -80,12 +80,12 @@ export function ModelsPage() {
         setUploadSuccess(false);
         if (err instanceof ApiError) {
           if (err.code === "TOO_LARGE" || err.statusCode === 413) {
-            setUploadError("Ukuran file melebihi batas sistem maksimum 1 GiB (TOO_LARGE).");
+            setUploadError("The file is larger than the 1 GiB limit (TOO_LARGE).");
           } else {
-            setUploadError(err.message || "Gagal mengunggah file model.");
+            setUploadError(err.message || "Could not upload the model file.");
           }
         } else {
-          setUploadError("Terjadi kesalahan saat mengunggah model.");
+          setUploadError("Something went wrong while uploading the model.");
         }
       },
     },
@@ -95,14 +95,14 @@ export function ModelsPage() {
     mutation: {
       onSuccess: (data) => {
         setRescanResult(
-          `Rescan selesai: ${data.added.length} model baru ditambahkan, ${data.skipped.length} file dilewati.`
+          `Rescan done: ${data.added.length} new models added, ${data.skipped.length} files skipped.`
         );
         queryClient.invalidateQueries({ queryKey: [`/api/v1/models`] });
         setTimeout(() => setRescanResult(null), 5000);
       },
       onError: (err) => {
         if (err instanceof ApiError) {
-          setActionError(`Rescan gagal: ${err.message}`);
+          setActionError(`Rescan failed: ${err.message}`);
         }
       },
     },
@@ -115,7 +115,7 @@ export function ModelsPage() {
       },
       onError: (err) => {
         if (err instanceof ApiError) {
-          setActionError(`Validasi gagal: ${err.message}`);
+          setActionError(`Validation failed: ${err.message}`);
         }
       },
     },
@@ -128,7 +128,7 @@ export function ModelsPage() {
       },
       onError: (err) => {
         if (err instanceof ApiError) {
-          setActionError(`Konversi gagal: ${err.message}`);
+          setActionError(`Conversion failed: ${err.message}`);
         }
       },
     },
@@ -145,13 +145,13 @@ export function ModelsPage() {
         if (err instanceof ApiError) {
           if (err.code === "MODEL_IN_USE" || err.statusCode === 409) {
             setActionError(
-              `Model sedang aktif digunakan oleh kamera dan tidak dapat dihapus: ${err.message}`
+              `A camera is using this model, so it can't be deleted: ${err.message}`
             );
           } else {
-            setActionError(err.message || "Gagal menghapus model.");
+            setActionError(err.message || "Could not delete the model.");
           }
         } else {
-          setActionError("Terjadi kesalahan sistem saat menghapus model.");
+          setActionError("Something went wrong while deleting the model.");
         }
       },
     },
@@ -166,13 +166,13 @@ export function ModelsPage() {
     }
 
     if (!file.name.toLowerCase().endsWith(".onnx")) {
-      setUploadError("Sistem hanya menerima file model biner berekstensi .onnx.");
+      setUploadError("Only .onnx model files are accepted.");
       setSelectedFile(null);
       return;
     }
 
     if (file.size > ONE_GIB) {
-      setUploadError("Ukuran file melebihi kapasitas 1 GiB (TOO_LARGE).");
+      setUploadError("The file is larger than 1 GiB (TOO_LARGE).");
       setSelectedFile(null);
       return;
     }
@@ -202,8 +202,8 @@ export function ModelsPage() {
   return (
     <RequireRole min="MANAGER">
       <PageHeader
-        title="Model AI"
-        subtitle="Model deteksi yang tersedia untuk kamera, beserta status validasi dan konversinya."
+        title="AI models"
+        subtitle="Detection models available to cameras, with their validation and conversion status."
       >
         {isSuperadmin && (
           <button
@@ -213,16 +213,16 @@ export function ModelsPage() {
               setActionError(null);
               rescanMutation.mutate();
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-4 py-2 text-xs font-bold text-forest shadow-sm transition hover:border-lime hover:bg-lime/10 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 min-h-11 rounded-xl border border-ink/10 bg-white/[0.72] px-[18px] text-sm font-extrabold text-ink transition hover:bg-white disabled:opacity-50"
           >
             <RefreshCw className={`size-3.5 ${rescanMutation.isPending ? "animate-spin" : ""}`} />
-            {rescanMutation.isPending ? "Memindai Folder..." : "Pindai Ulang Folder Model"}
+            {rescanMutation.isPending ? "Scanning folder…" : "Rescan model folder"}
           </button>
         )}
       </PageHeader>
 
       {rescanResult && (
-        <div className="mb-6 inline-flex w-full items-center gap-2 rounded-2xl border border-lime/40 bg-lime/20 p-4 text-xs font-bold text-forest">
+        <div className="mb-6 inline-flex w-full items-center gap-2 rounded-2xl border border-violet-200 bg-violet-100 p-4 text-xs font-bold text-forest">
           <CheckCircle2 className="size-4 text-forest" />
           <span>{rescanResult}</span>
         </div>
@@ -241,13 +241,13 @@ export function ModelsPage() {
       {isSuperadmin && (
         <div className="mb-6">
           <Card
-            title="Unggah Model AI Baru (.onnx)"
-            subtitle="Hanya menerima format ONNX teroptimasi dengan batas maksimum 1 GiB per file"
+            title="Upload an AI model (.onnx)"
+            subtitle="ONNX files only, up to 1 GiB each"
           >
             {uploadSuccess && (
               <div className="mb-4 inline-flex w-full items-center gap-2 rounded-xl border border-good/25 bg-good-bg p-3 text-xs font-bold text-good">
                 <CheckCircle2 className="size-4 text-good" />
-                <span>Model AI berhasil diunggah dan sedang dijadwalkan untuk validasi otomatis.</span>
+                <span>Model uploaded. It is queued for automatic validation.</span>
               </div>
             )}
 
@@ -260,8 +260,8 @@ export function ModelsPage() {
             <form onSubmit={handleUploadSubmit} className="space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div className="sm:col-span-3">
-                  <label htmlFor="model-file-input" className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                    Pilih File Model ONNX <span className="text-crit">*</span>
+                  <label htmlFor="model-file-input" className="block text-[13px] font-extrabold text-ink">
+                    ONNX model file <span className="text-crit">*</span>
                   </label>
                   <div className="mt-1.5 flex items-center gap-3">
                     <input
@@ -269,55 +269,55 @@ export function ModelsPage() {
                       type="file"
                       accept=".onnx"
                       onChange={handleFileChange}
-                      className="block w-full text-xs text-ink file:mr-4 file:rounded-xl file:border-0 file:bg-lime/20 file:px-4 file:py-2.5 file:text-xs file:font-extrabold file:text-forest hover:file:bg-lime/30 cursor-pointer"
+                      className="block w-full text-xs text-ink file:mr-4 file:rounded-xl file:border-0 file:bg-violet-100 file:px-4 file:py-2.5 file:text-xs file:font-extrabold file:text-forest hover:file:bg-violet-200 cursor-pointer"
                     />
                   </div>
                   {selectedFile && (
                     <p className="mt-1 text-[11px] font-bold text-forest">
-                      Ukuran file: {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
+                      File size: {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
                     </p>
                   )}
                 </div>
 
                 <div>
-                  <label htmlFor="model-name-input" className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                    Nama Model
+                  <label htmlFor="model-name-input" className="block text-[13px] font-extrabold text-ink">
+                    Model name
                   </label>
                   <input
                     id="model-name-input"
                     type="text"
                     value={modelName}
                     onChange={(e) => setModelName(e.target.value)}
-                    placeholder="Misal: yolov8n_safari_animals"
-                    className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink focus:border-lime focus:outline-none"
+                    placeholder="e.g. yolov8n_people"
+                    className="mt-1.5 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="model-ver-input" className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                    Versi Model
+                  <label htmlFor="model-ver-input" className="block text-[13px] font-extrabold text-ink">
+                    Model version
                   </label>
                   <input
                     id="model-ver-input"
                     type="text"
                     value={modelVersion}
                     onChange={(e) => setModelVersion(e.target.value)}
-                    placeholder="Misal: 1.0.0"
-                    className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink focus:border-lime focus:outline-none"
+                    placeholder="e.g. 1.0.0"
+                    className="mt-1.5 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="model-notes-input" className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                    Catatan / Dataset
+                  <label htmlFor="model-notes-input" className="block text-[13px] font-extrabold text-ink">
+                    Notes / dataset
                   </label>
                   <input
                     id="model-notes-input"
                     type="text"
                     value={modelNotes}
                     onChange={(e) => setModelNotes(e.target.value)}
-                    placeholder="Pelatihan dataset mamalia zona Afrika"
-                    className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink focus:border-lime focus:outline-none"
+                    placeholder="Trained on the site dataset"
+                    className="mt-1.5 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
                   />
                 </div>
               </div>
@@ -326,10 +326,10 @@ export function ModelsPage() {
                 <button
                   type="submit"
                   disabled={!selectedFile || uploadMutation.isPending}
-                  className="inline-flex items-center gap-2 rounded-xl bg-forest px-5 py-2.5 text-xs font-extrabold text-white shadow-md hover:bg-forest-dark disabled:opacity-50"
+                  className="inline-flex items-center gap-2 min-h-11 rounded-xl bg-accent px-[18px] text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(110,86,207,0.32)] transition hover:bg-accent-hover disabled:opacity-50"
                 >
                   <UploadCloud className="size-4" />
-                  {uploadMutation.isPending ? "Mengunggah Model..." : "Unggah Model"}
+                  {uploadMutation.isPending ? "Uploading…" : "Upload model"}
                 </button>
               </div>
             </form>
@@ -339,17 +339,17 @@ export function ModelsPage() {
 
       {/* Models Table Card */}
       <Card
-        title={`Daftar Model Terdaftar (${models.length} Model)`}
-        subtitle="Model yang sedang dalam status VALIDATING atau CONVERTING akan diperbarui otomatis setiap 3 detik"
+        title={`Models (${models.length})`}
+        subtitle="Models that are VALIDATING or CONVERTING refresh every 3 seconds"
       >
         <Table
           head={[
-            "ID & Nama Model",
-            "Format & Sumber",
+            "ID and name",
+            "Format and source",
             "Status",
-            "Kelas Objek",
-            "Latensi Inferensi",
-            "Aksi",
+            "Object classes",
+            "Inference latency",
+            "Actions",
           ]}
           rows={models.map((m) => {
             const validation = m.validation as {
@@ -385,7 +385,7 @@ export function ModelsPage() {
               <div key="status" className="flex flex-col gap-1">
                 {m.status === "READY" && (
                   <span className="inline-flex items-center gap-1 text-xs font-extrabold text-good">
-                    <CheckCircle2 className="size-3.5" /> Siap Digunakan
+                    <CheckCircle2 className="size-3.5" /> Ready
                   </span>
                 )}
                 {m.status === "VALIDATING" && (
@@ -400,13 +400,13 @@ export function ModelsPage() {
                 )}
                 {m.status === "UPLOADED" && (
                   <span className="inline-flex items-center gap-1 text-xs font-bold text-muted">
-                    <Clock className="size-3.5" /> Menunggu Validasi
+                    <Clock className="size-3.5" /> Waiting for validation
                   </span>
                 )}
                 {m.status === "FAILED" && (
                   <div className="flex flex-col">
                     <span className="inline-flex items-center gap-1 text-xs font-bold text-crit">
-                      <AlertCircle className="size-3.5" /> Gagal
+                      <AlertCircle className="size-3.5" /> Failed
                     </span>
                     {validation?.error && (
                       <span className="text-[10px] text-crit line-clamp-2" title={validation.error}>
@@ -452,37 +452,37 @@ export function ModelsPage() {
                   <>
                     <button
                       type="button"
-                      title="Jalankan Uji Validasi Mesin"
+                      title="Run validation"
                       disabled={validateMutation.isPending || m.status === "VALIDATING"}
                       onClick={() => {
                         setActionError(null);
                         validateMutation.mutate({ id: m.id });
                       }}
-                      className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-xs font-bold text-ink-2 hover:border-lime hover:bg-lime/10 disabled:opacity-40"
+                      className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-xs font-bold text-ink-2 hover:border-violet-200 hover:bg-violet-50 disabled:opacity-40"
                     >
                       <FileCheck className="size-3.5 text-forest" />
-                      <span>Validasi</span>
+                      <span>Validate</span>
                     </button>
 
                     {m.format === "PT" && (
                       <button
                         type="button"
-                        title="Konversi PyTorch (.pt) ke ONNX"
+                        title="Convert PyTorch (.pt) to ONNX"
                         disabled={convertMutation.isPending || m.status === "CONVERTING"}
                         onClick={() => {
                           setActionError(null);
                           convertMutation.mutate({ id: m.id });
                         }}
-                        className="inline-flex items-center gap-1 rounded-xl bg-lime/20 px-2.5 py-1.5 text-xs font-bold text-forest hover:bg-lime/30 disabled:opacity-40"
+                        className="inline-flex items-center gap-1 rounded-xl bg-violet-100 px-2.5 py-1.5 text-xs font-bold text-forest hover:bg-violet-200 disabled:opacity-40"
                       >
                         <RotateCw className="size-3.5" />
-                        <span>Konversi</span>
+                        <span>Convert</span>
                       </button>
                     )}
 
                     <button
                       type="button"
-                      title="Hapus Model"
+                      title="Delete model"
                       onClick={() => {
                         setDeletingModel({ id: m.id, name: m.name });
                         setActionError(null);
@@ -498,9 +498,9 @@ export function ModelsPage() {
           })}
           empty={
             modelsQuery.isLoading
-              ? "Memuat daftar model AI..."
+              ? "Loading AI models…"
               : models.length === 0
-              ? "Belum ada model AI yang terdaftar di sistem."
+              ? "No AI models yet."
               : undefined
           }
         />
@@ -508,27 +508,27 @@ export function ModelsPage() {
 
       {/* Delete Model Confirmation Modal */}
       {deletingModel && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(27,26,46,0.35)] p-4">
+          <div className="w-full max-w-md rounded-3xl border border-white/80 bg-white p-6 shadow-[0_24px_60px_rgba(27,26,46,0.22)]">
             <div className="flex items-center gap-3 text-crit">
               <AlertTriangle className="size-6 text-crit" />
               <div>
-                <h3 className="text-base font-extrabold text-ink">Konfirmasi Hapus Model AI</h3>
+                <h3 className="text-base font-extrabold text-ink">Delete AI model?</h3>
                 <p className="text-xs font-semibold text-muted">ID: {deletingModel.id}</p>
               </div>
             </div>
 
             <p className="mt-4 text-xs font-semibold text-ink-2 leading-relaxed">
-              Apakah Anda yakin ingin menghapus model AI <strong className="text-ink">{deletingModel.name}</strong>? Tindakan ini tidak dapat dibatalkan.
+              Delete <strong className="text-ink">{deletingModel.name}</strong>? This cannot be undone.
             </p>
 
             <div className="mt-6 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setDeletingModel(null)}
-                className="rounded-xl border border-line px-4 py-2 text-xs font-bold text-ink-2 hover:bg-surface-2"
+                className="min-h-11 rounded-xl border border-ink/10 bg-white/[0.72] px-[18px] text-sm font-extrabold text-ink transition hover:bg-white"
               >
-                Batal
+                Cancel
               </button>
               <button
                 type="button"
@@ -536,7 +536,7 @@ export function ModelsPage() {
                 onClick={() => removeMutation.mutate({ id: deletingModel.id })}
                 className="rounded-xl bg-crit px-4 py-2 text-xs font-extrabold text-white hover:bg-crit disabled:opacity-50"
               >
-                {removeMutation.isPending ? "Menghapus..." : "Hapus Model"}
+                {removeMutation.isPending ? "Deleting…" : "Delete model"}
               </button>
             </div>
           </div>

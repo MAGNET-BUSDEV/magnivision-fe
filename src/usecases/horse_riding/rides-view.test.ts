@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { EventStatsRowDto } from '@/api/generated/zooVisionAPI.schemas';
+import type { EventStatsRowDto } from '@/api/generated/magniVisionAPI.schemas';
 import { localDaysRange } from '@/lib/time';
 import { ridesView } from './rides-view';
 

@@ -33,7 +33,7 @@ export function StreamPanel({ cameraId }: StreamPanelProps) {
       <div className="rounded-2xl border border-warn/25 bg-warn-bg p-4 text-xs font-semibold text-gold-ink">
         <div className="flex items-center gap-2">
           <AlertTriangle className="size-4 shrink-0 text-gold-ink" />
-          <span>MediaMTX tidak tersedia</span>
+          <span>MediaMTX not available</span>
         </div>
       </div>
     );
@@ -41,8 +41,8 @@ export function StreamPanel({ cameraId }: StreamPanelProps) {
 
   if (isLoading && !data) {
     return (
-      <div className="rounded-2xl border border-line bg-surface p-4 text-xs text-muted">
-        Memuat informasi stream...
+      <div className="rounded-3xl border border-white/80 bg-white/[0.66] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_12px_32px_rgba(27,26,46,0.06)] p-4 text-xs text-muted">
+        Loading stream info…
       </div>
     );
   }
@@ -56,13 +56,13 @@ export function StreamPanel({ cameraId }: StreamPanelProps) {
   const totalGB = diskInfo ? (diskInfo.totalBytes / 1e9).toFixed(1) : null;
 
   return (
-    <div className="rounded-2xl border border-line bg-surface p-4 text-xs shadow-xs">
+    <div className="rounded-3xl border border-white/80 bg-white/[0.66] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_12px_32px_rgba(27,26,46,0.06)] p-4 text-xs">
       <div className="mb-3 flex items-center justify-between border-b border-line/60 pb-2">
         <div className="flex items-center gap-2 font-bold text-ink">
           <Video className="size-4 text-forest" />
-          <span>Informasi Stream & Rekaman MediaMTX</span>
+          <span>MediaMTX stream and recording</span>
         </div>
-        <span className="text-[10px] text-muted">Diperbarui setiap 5 dtk</span>
+        <span className="text-[10px] text-muted">Refreshed every 5 s</span>
       </div>
 
       {/* Stream paths */}
@@ -100,7 +100,7 @@ export function StreamPanel({ cameraId }: StreamPanelProps) {
                       p.ready ? 'bg-good' : 'bg-off'
                     }`}
                   />
-                  {p.ready ? 'Terhubung' : 'Tidak terhubung'}
+                  {p.ready ? 'Connected' : 'Not connected'}
                 </span>
               </div>
 
@@ -114,7 +114,7 @@ export function StreamPanel({ cameraId }: StreamPanelProps) {
                 {p.codecWarning === 'H265_BROWSER' && (
                   <span className="inline-flex items-center gap-1 rounded-md border border-warn/25 bg-warn-bg px-1.5 py-0.5 text-[10px] font-bold text-gold-ink">
                     <AlertTriangle className="size-3 text-gold-ink" />
-                    H.265: browser mungkin tidak bisa memutar
+                    H.265: the browser may not play it
                   </span>
                 )}
               </div>
@@ -144,10 +144,10 @@ export function StreamPanel({ cameraId }: StreamPanelProps) {
       <div className="mt-3 flex items-center justify-between border-t border-line/60 pt-2 text-[11px] text-muted">
         <div className="flex items-center gap-1.5">
           <Film className="size-3.5 text-forest" />
-          <span>Bukti tersimpan:</span>
+          <span>Saved evidence:</span>
         </div>
         <span className="font-mono font-bold text-ink">
-          {data.evidenceCount} klip, {(data.evidenceBytes / 1e9).toFixed(1)} GB
+          {data.evidenceCount} clips, {(data.evidenceBytes / 1e9).toFixed(1)} GB
         </span>
       </div>
 
@@ -156,10 +156,10 @@ export function StreamPanel({ cameraId }: StreamPanelProps) {
         <div className="mt-3 flex items-center justify-between border-t border-line/60 pt-2 text-[11px] text-muted">
           <div className="flex items-center gap-1.5">
             <HardDrive className="size-3.5 text-forest" />
-            <span>Kapasitas Disk Rekaman:</span>
+            <span>Recording disk:</span>
           </div>
           <span className="font-mono font-bold text-ink">
-            {freeGB} GB bebas dari {totalGB} GB
+            {freeGB} GB free of {totalGB} GB
           </span>
         </div>
       )}

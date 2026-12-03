@@ -27,7 +27,7 @@ export function SiteZoneGate({ children }: { children: ReactNode }) {
   }, [tz, queryClient]);
 
   if (waiting && isPending) {
-    return <p className="bg-bg py-16 text-center text-sm font-semibold text-muted">Memuat…</p>;
+    return <p className="bg-bg py-16 text-center text-sm font-semibold text-muted">Loading…</p>;
   }
   return <>{children}</>;
 }

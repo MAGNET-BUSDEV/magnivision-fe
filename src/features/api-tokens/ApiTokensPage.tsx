@@ -20,11 +20,12 @@ import {
 } from "@/api/generated/api-tokens/api-tokens";
 import { RequireRole } from "@/auth/RequireRole";
 import { PageHeader, Card, Table, Mono } from "@/components/ui";
+import { IntegrationTabs } from "@/components/client";
 import { ApiError } from "@/api/http";
 import { fmtLocalTime, siteZoneLabel } from "@/lib/time";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Role } from "@/auth/roles";
-import type { ApiTokenDto } from "@/api/generated/zooVisionAPI.schemas";
+import type { ApiTokenDto } from "@/api/generated/magniVisionAPI.schemas";
 
 export function ApiTokensPage() {
   const queryClient = useQueryClient();
@@ -55,9 +56,9 @@ export function ApiTokensPage() {
       },
       onError: (err) => {
         if (err instanceof ApiError) {
-          setCreateError(err.message || "Gagal membuat token API.");
+          setCreateError(err.message || "Could not create the API token.");
         } else {
-          setCreateError("Terjadi kesalahan sistem.");
+          setCreateError("Something went wrong.");
         }
       },
     },
@@ -72,9 +73,9 @@ export function ApiTokensPage() {
       },
       onError: (err) => {
         if (err instanceof ApiError) {
-          setRevokeError(err.message || "Gagal mencabut token API.");
+          setRevokeError(err.message || "Could not revoke the API token.");
         } else {
-          setRevokeError("Terjadi kesalahan sistem.");
+          setRevokeError("Something went wrong.");
         }
       },
     },
@@ -104,7 +105,7 @@ export function ApiTokensPage() {
     <RequireRole min="SUPERADMIN">
       <PageHeader
         title="Token API"
-        subtitle="Kredensial Bearer untuk sistem lain seperti POS, layar informasi, atau BI."
+        subtitle="Access keys for other systems like POS, lobby screens and BI. A token acts with the role you pick."
       >
         <button
           type="button"
@@ -113,19 +114,20 @@ export function ApiTokensPage() {
             setGeneratedToken(null);
             setCreateError(null);
           }}
-          className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] bg-lime px-4 text-[13px] font-extrabold text-forest-dark transition-colors hover:bg-lime-2"
+          className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-accent px-[18px] text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(110,86,207,0.32)] transition-colors hover:bg-accent-hover"
         >
           <Plus className="size-4" />
-          Buat Token API
+          Create API token
         </button>
       </PageHeader>
+      <IntegrationTabs />
 
       <Card
-        title={`Daftar Token API (${tokens.length} Token)`}
-        subtitle="Token yang telah dicabut (revoked) tidak dapat digunakan kembali oleh sistem eksternal"
+        title={`API tokens (${tokens.length})`}
+        subtitle="A revoked token can no longer be used by outside systems"
       >
         <Table
-          head={["Nama Token", "Prefix Token", "Peran Akses", "Status", "Terakhir Digunakan", "Dibuat Pada", "Aksi"]}
+          head={["Name", "Prefix", "Role", "Status", "Last used", "Created", "Actions"]}
           rows={tokens.map((t) => {
             const isRevoked = Boolean(t.revokedAt);
 
@@ -160,17 +162,17 @@ export function ApiTokensPage() {
               <div key="status">
                 {isRevoked ? (
                   <span className="inline-flex items-center gap-1 text-xs font-bold text-crit">
-                    <Ban className="size-3.5" /> Dicabut
+                    <Ban className="size-3.5" /> Revoked
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 text-xs font-extrabold text-good">
-                    <ShieldCheck className="size-3.5" /> Aktif
+                    <ShieldCheck className="size-3.5" /> Active
                   </span>
                 )}
               </div>,
 
               <span key="lastUsed" className="text-xs text-muted">
-                {t.lastUsedAt ? `${fmtLocalTime(t.lastUsedAt)} ${siteZoneLabel()}` : "Belum pernah"}
+                {t.lastUsedAt ? `${fmtLocalTime(t.lastUsedAt)} ${siteZoneLabel()}` : "Never"}
               </span>,
 
               <span key="created" className="text-xs text-muted">
@@ -188,7 +190,7 @@ export function ApiTokensPage() {
                     className="inline-flex items-center gap-1 rounded-xl border border-crit/25 bg-crit-bg px-2.5 py-1.5 text-xs font-bold text-crit hover:bg-crit-bg"
                   >
                     <Ban className="size-3.5" />
-                    <span>Cabut Akses</span>
+                    <span>Revoke</span>
                   </button>
                 ) : (
                   <span className="text-xs text-muted">—</span>
@@ -198,9 +200,9 @@ export function ApiTokensPage() {
           })}
           empty={
             tokensQuery.isLoading
-              ? "Memuat daftar token API..."
+              ? "Loading API tokens…"
               : tokens.length === 0
-              ? "Belum ada token API yang dibuat."
+              ? "No API tokens yet."
               : undefined
           }
         />
@@ -208,12 +210,12 @@ export function ApiTokensPage() {
 
       {/* Create Token Dialog */}
       {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl border border-line bg-surface p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(27,26,46,0.35)] p-4">
+          <div className="w-full max-w-lg rounded-3xl border border-white/80 bg-white p-6 shadow-[0_24px_60px_rgba(27,26,46,0.22)]">
             <div className="flex items-center justify-between border-b border-line pb-3">
               <div className="flex items-center gap-2">
                 <Key className="size-5 text-forest" />
-                <h3 className="text-base font-extrabold text-ink">Buat Token API Baru</h3>
+                <h3 className="text-base font-extrabold text-ink">New API token</h3>
               </div>
               <button
                 type="button"
@@ -233,16 +235,16 @@ export function ApiTokensPage() {
                 <div className="rounded-2xl border border-warn/25 bg-warn-bg p-4 text-xs font-bold text-gold-ink flex items-start gap-3">
                   <ShieldAlert className="size-5 shrink-0 text-gold-ink mt-0.5" />
                   <div>
-                    <p className="font-extrabold text-sm">Simpan Token Ini Sekarang!</p>
+                    <p className="font-extrabold text-sm">Save this token now</p>
                     <p className="mt-1 font-semibold leading-relaxed">
-                      Token ini <strong>hanya ditampilkan satu kali</strong> demi keamanan sistem. Jika Anda menutup dialog ini tanpa menyalinnya, Anda harus membuat token baru.
+                      For security, this token is <strong>shown only once</strong>. If you close this dialog without copying it, you will need to create a new token.
                     </p>
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                    Token Kredensial API
+                  <label className="block text-[13px] font-extrabold text-ink">
+                    API credential token
                   </label>
                   <div className="mt-1 flex items-center gap-2">
                     <input
@@ -254,10 +256,10 @@ export function ApiTokensPage() {
                     <button
                       type="button"
                       onClick={handleCopy}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-4 py-3 text-xs font-extrabold text-white hover:bg-forest-dark"
+                      className="inline-flex items-center gap-1.5 min-h-11 rounded-xl bg-accent px-[18px] text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(110,86,207,0.32)] transition hover:bg-accent-hover"
                     >
                       {copied ? <Check className="size-4 text-lime" /> : <Copy className="size-4" />}
-                      <span>{copied ? "Tersalin!" : "Salin"}</span>
+                      <span>{copied ? "Copied" : "Copy"}</span>
                     </button>
                   </div>
                 </div>
@@ -269,9 +271,9 @@ export function ApiTokensPage() {
                       setCreateOpen(false);
                       setGeneratedToken(null);
                     }}
-                    className="rounded-xl bg-forest px-5 py-2 text-xs font-extrabold text-white hover:bg-forest-dark"
+                    className="min-h-11 rounded-xl bg-accent px-[18px] text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(110,86,207,0.32)] transition hover:bg-accent-hover"
                   >
-                    Saya Sudah Menyimpan Token
+                    I have saved the token
                   </button>
                 </div>
               </div>
@@ -285,33 +287,33 @@ export function ApiTokensPage() {
                 )}
 
                 <div>
-                  <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                    Nama Deskriptif Token <span className="text-crit">*</span>
+                  <label className="block text-[13px] font-extrabold text-ink">
+                    Token name <span className="text-crit">*</span>
                   </label>
-                  <p className="text-[11px] text-muted mb-1">Tujuan atau sistem klien (misal: POS Kasir Gerbang Barat)</p>
+                  <p className="text-[11px] text-muted mb-1">What it is for, or the client system (e.g. West gate POS)</p>
                   <input
                     type="text"
                     required
                     maxLength={100}
                     value={tokenName}
                     onChange={(e) => setTokenName(e.target.value)}
-                    placeholder="POS Kasir Gerbang Barat"
-                    className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink focus:border-lime focus:outline-none"
+                    placeholder="West gate POS"
+                    className="w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-extrabold uppercase tracking-wider text-ink-2">
-                    Peran Akses Token
+                  <label className="block text-[13px] font-extrabold text-ink">
+                    Token access role
                   </label>
                   <select
                     value={tokenRole}
                     onChange={(e) => setTokenRole(e.target.value as Role)}
-                    className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink focus:border-lime focus:outline-none"
+                    className="mt-1 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
                   >
-                    <option value="USER">USER (Hanya Membaca Data Laporan & Status)</option>
-                    <option value="MANAGER">MANAGER (Dapat Mengelola Kamera & Zona)</option>
-                    <option value="SUPERADMIN">SUPERADMIN (Akses Penuh Seluruh Endpoint API)</option>
+                    <option value="USER">USER (reads reports and status only)</option>
+                    <option value="MANAGER">MANAGER (can manage cameras and zones)</option>
+                    <option value="SUPERADMIN">SUPERADMIN (full access to every API endpoint)</option>
                   </select>
                 </div>
 
@@ -319,16 +321,16 @@ export function ApiTokensPage() {
                   <button
                     type="button"
                     onClick={() => setCreateOpen(false)}
-                    className="rounded-xl border border-line px-4 py-2 text-xs font-bold text-ink-2 hover:bg-surface-2"
+                    className="min-h-11 rounded-xl border border-ink/10 bg-white/[0.72] px-[18px] text-sm font-extrabold text-ink transition hover:bg-white"
                   >
-                    Batal
+                    Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={createMutation.isPending}
-                    className="rounded-xl bg-forest px-5 py-2 text-xs font-extrabold text-white hover:bg-forest-dark disabled:opacity-50"
+                    className="min-h-11 rounded-xl bg-accent px-[18px] text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(110,86,207,0.32)] transition hover:bg-accent-hover disabled:opacity-50"
                   >
-                    {createMutation.isPending ? "Membuat..." : "Buat & Tampilkan Token"}
+                    {createMutation.isPending ? "Creating…" : "Create and show token"}
                   </button>
                 </div>
               </form>
@@ -339,15 +341,15 @@ export function ApiTokensPage() {
 
       {/* Revoke Confirmation Modal */}
       {revokingToken && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(27,26,46,0.35)] p-4">
+          <div className="w-full max-w-md rounded-3xl border border-white/80 bg-white p-6 shadow-[0_24px_60px_rgba(27,26,46,0.22)]">
             <div className="flex items-center gap-3 text-crit">
               <AlertTriangle className="size-6 text-crit" />
-              <h3 className="text-base font-extrabold text-ink">Konfirmasi Cabut Token API</h3>
+              <h3 className="text-base font-extrabold text-ink">Revoke API token?</h3>
             </div>
 
             <p className="mt-4 text-xs font-semibold text-ink-2 leading-relaxed">
-              Apakah Anda yakin ingin mencabut token <strong className="text-ink">{revokingToken.name}</strong>? Aplikasi atau integrasi yang menggunakan token ini akan segera kehilangan akses. Tindakan ini tidak dapat dibatalkan.
+              Revoke <strong className="text-ink">{revokingToken.name}</strong>? Apps and integrations that use this token lose access right away. This cannot be undone.
             </p>
 
             {revokeError && (
@@ -360,9 +362,9 @@ export function ApiTokensPage() {
               <button
                 type="button"
                 onClick={() => setRevokingToken(null)}
-                className="rounded-xl border border-line px-4 py-2 text-xs font-bold text-ink-2 hover:bg-surface-2"
+                className="min-h-11 rounded-xl border border-ink/10 bg-white/[0.72] px-[18px] text-sm font-extrabold text-ink transition hover:bg-white"
               >
-                Batal
+                Cancel
               </button>
               <button
                 type="button"
@@ -370,7 +372,7 @@ export function ApiTokensPage() {
                 onClick={() => revokeMutation.mutate({ id: revokingToken.id })}
                 className="rounded-xl bg-crit px-4 py-2 text-xs font-extrabold text-white hover:bg-crit disabled:opacity-50"
               >
-                {revokeMutation.isPending ? "Mencabut..." : "Cabut Token"}
+                {revokeMutation.isPending ? "Revoking…" : "Revoke token"}
               </button>
             </div>
           </div>

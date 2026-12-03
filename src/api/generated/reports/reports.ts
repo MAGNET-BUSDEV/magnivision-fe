@@ -27,7 +27,7 @@ import type {
   ReportsEventStatsParams,
   ReportsIntervalStatsParams,
   ReportsMetricSeriesParams
-} from '../zooVisionAPI.schemas';
+} from '../magniVisionAPI.schemas';
 
 import { apiFetch } from '../../http';
 

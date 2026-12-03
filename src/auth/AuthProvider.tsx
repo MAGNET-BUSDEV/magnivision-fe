@@ -5,7 +5,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, onUnauthenticated } from '@/api/http';
 import { useAuthMe } from '@/api/generated/auth/auth';
-import type { ActorDto } from '@/api/generated/zooVisionAPI.schemas';
+import type { ActorDto } from '@/api/generated/magniVisionAPI.schemas';
 
 interface AuthContextValue {
   me: ActorDto | undefined;

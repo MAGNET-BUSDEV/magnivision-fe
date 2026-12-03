@@ -2,18 +2,19 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Bug, ChevronLeft, ChevronRight, Settings2, Sliders } from 'lucide-react';
-import type { CameraViewDto } from '@/api/generated/zooVisionAPI.schemas';
+import { Bug, Check, ChevronLeft, ChevronRight, LayoutGrid, Maximize, Settings2, X } from 'lucide-react';
+import type { CameraViewDto } from '@/api/generated/magniVisionAPI.schemas';
 import type { CameraStatus } from '@/contract/web';
-import { useCameraConfigActive } from '@/api/generated/camera-config/camera-config';
+import { useUsecasesList } from '@/api/generated/usecases/usecases';
 import { useEventsList } from '@/api/generated/events/events';
 import { useMe } from '@/auth/AuthProvider';
-import { SeverityBadge } from '@/components/ui';
+import { BTN_PRIMARY, BTN_SECONDARY, GLASS_SURFACE, InfoNote, PageHeader, Segmented, SeverityBadge } from '@/components/ui';
 import { LiveVideo } from '@/video/LiveVideo';
-import { BoxOverlay } from '@/video/BoxOverlay';
 import { StreamPanel } from '@/features/cameras/StreamPanel';
 import { fmtLocalTime, localDayRange, todayLocal } from '@/lib/time';
 import { liveHealth } from './LiveTile';
+import { cameraUseCases, configErrors, firstConfigError, ucConfigState, readUseCaseLive } from '@/lib/camera-usecases';
+import { getUseCaseUi } from '@/usecases/registry';
 
 export interface CameraViewProps {
   camera: CameraViewDto;
@@ -22,37 +23,43 @@ export interface CameraViewProps {
   onPrev?: () => void;
   onNext?: () => void;
   usecaseLabel?: string;
+  position?: { index: number; total: number };
 }
 
 const HEALTH = {
-  on: { label: 'Online', cls: 'text-good', dot: 'bg-[#2e8b3e] camera-pulse' },
-  lag: { label: 'Terjeda', cls: 'text-gold-ink', dot: 'bg-warn' },
-  off: { label: 'Offline', cls: 'text-[#4b5550]', dot: 'bg-off' },
+  on: { label: 'Online', chip: 'bg-good-bg text-good-ink', dot: 'bg-good' },
+  lag: { label: 'Paused', chip: 'bg-warn-bg text-gold-ink', dot: 'bg-warn' },
+  off: { label: 'Offline', chip: 'bg-off-bg text-ink-2', dot: 'bg-off' },
 };
 
 function ago(ms: number | null | undefined) {
   if (!ms) return '—';
   const s = Math.max(0, (Date.now() - ms) / 1000);
-  if (s < 60) return `${s.toFixed(1).replace('.', ',')} dtk lalu`;
-  if (s < 3600) return `${Math.floor(s / 60)} mnt lalu`;
-  return `${Math.floor(s / 3600)} jam lalu`;
+  if (s < 60) return `${s.toFixed(1)} s ago`;
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  return `${Math.floor(s / 3600)} h ago`;
 }
 
-const fmtValue = (v: unknown) => (typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v));
+const CONFIG_LABEL = { saved: 'saved', applied: 'applied', waiting: 'waiting for engine', rejected: 'rejected', none: '—' } as const;
 
-// "Mode fokus": one camera large with its live state, engine state and today's events.
-export function CameraView({ camera, status, onClose, onPrev, onNext, usecaseLabel }: CameraViewProps) {
+// Focus mode: one camera large with its live state, engine state and today's events.
+export function CameraView({ camera, status, onClose, onPrev, onNext, usecaseLabel, position }: CameraViewProps) {
   const { me } = useMe();
   const isSuperAdmin = me?.role === 'SUPERADMIN';
   const isManagerOrAbove = me?.role === 'SUPERADMIN' || me?.role === 'MANAGER';
 
+  // Clean video for everyone (contract v0.8: no detection boxes). SUPERADMIN can switch to the engine's annotated
+  // debug stream of one use case, a developer view.
   const [isDebug, setIsDebug] = useState(false);
-  const [extraDelayMs, setExtraDelayMs] = useState(0);
-  const [showOverlay, setShowOverlay] = useState(true);
+  const attached = cameraUseCases(camera);
+  const enabledUcs = cameraUseCases(camera, true);
+  const [debugUc, setDebugUc] = useState<string>(enabledUcs[0]?.useCase ?? attached[0]?.useCase ?? '');
+  const canDebug = isSuperAdmin && attached.length > 0;
   const hasBoth = Boolean(camera.liveUrls?.main && camera.liveUrls?.sub);
   const [stream, setStream] = useState<'main' | 'sub'>('main');
 
-  const activeConfig = useCameraConfigActive(camera.id, { query: { enabled: !!camera.id } });
+  const catalog = useUsecasesList();
+  const ucMeta = (id: string) => (catalog.data ?? []).find((u) => u.id === id);
   const events = useEventsList({ ...localDayRange(todayLocal()), cameraIds: camera.id, limit: 5 });
 
   // Preference when opened: main stream -> sub stream -> 2s still frame
@@ -63,237 +70,225 @@ export function CameraView({ camera, status, onClose, onPrev, onNext, usecaseLab
 
   const health = liveHealth(status);
   const h = HEALTH[health];
-  const applied = status?.appliedVersion ?? null;
-  const liveEntries = Object.entries(status?.live ?? {}).filter(([, v]) => v !== null && typeof v !== 'object');
+  const rejectedReason = firstConfigError(status);
+  const errors = configErrors(status);
 
   const iconBtn =
-    'grid size-10 cursor-pointer place-items-center rounded-[10px] border border-[#cfe0d8] bg-surface text-ink hover:bg-surface-2 disabled:cursor-default disabled:opacity-40';
+    'grid size-11 cursor-pointer place-items-center rounded-xl border border-ink/10 bg-white/[0.72] text-ink hover:bg-white disabled:cursor-default disabled:opacity-40';
+  const frame = rejectedReason ? 'shadow-[0_0_0_3px_#d92d20]' : health === 'lag' ? 'shadow-[0_0_0_3px_#f5a524]' : '';
+  const videoRef = React.useRef<HTMLDivElement>(null);
+  const goFullscreen = () => {
+    const el = videoRef.current;
+    if (el && document.fullscreenEnabled) void el.requestFullscreen().catch(() => {});
+  };
 
   return (
-    <div className="flex flex-col gap-4 px-4 pt-5 pb-8 sm:px-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex w-fit cursor-pointer items-center gap-1 text-[13px] font-bold text-forest hover:underline"
-          >
-            <ArrowLeft aria-hidden className="size-3.5" /> Semua kamera
-          </button>
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="text-[26px] font-extrabold tracking-tight">{camera.name}</h1>
-            <span className={`inline-flex items-center gap-1.5 text-sm font-bold ${h.cls}`}>
-              <span aria-hidden className={`size-2 rounded-full ${h.dot}`} />
-              {h.label}
-              {status && typeof status.fps === 'number' ? ` · ${status.fps.toFixed(1)} fps` : ''}
-            </span>
-          </div>
-          <span className="text-[13px] text-muted">
-            <span className="font-mono">{camera.id}</span> · {camera.area ?? 'Utama'} · {usecaseLabel ?? camera.useCase}
-            {camera.activeVersion != null ? ` · config v${camera.activeVersion}` : ''}
-          </span>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={onPrev} disabled={!onPrev} aria-label="Kamera sebelumnya" className={iconBtn}>
-            <ChevronLeft aria-hidden className="size-4" />
-          </button>
-          <button type="button" onClick={onNext} disabled={!onNext} aria-label="Kamera berikutnya" className={iconBtn}>
-            <ChevronRight aria-hidden className="size-4" />
-          </button>
-          {isSuperAdmin && (
-            <button
-              type="button"
-              aria-pressed={isDebug}
-              onClick={() => setIsDebug(!isDebug)}
-              className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[10px] border px-3 text-[13px] font-bold ${
-                isDebug ? 'border-forest bg-forest text-white' : 'border-[#cfe0d8] bg-surface text-ink hover:bg-surface-2'
-              }`}
-            >
-              <Bug aria-hidden className="size-3.5" /> Debug frame
-            </button>
-          )}
-          {isManagerOrAbove && (
-            <Link
-              href={`/config/cameras/${encodeURIComponent(camera.id)}/zones`}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-[10px] bg-forest px-3.5 text-[13px] font-bold text-white hover:bg-accent-hover"
-            >
-              <Settings2 aria-hidden className="size-3.5" /> Atur zona kamera
-            </Link>
-          )}
-        </div>
-      </div>
+    <>
+      <PageHeader
+        crumbs={[{ label: 'Live cameras', href: '/live' }, { label: camera.name }]}
+        title={camera.name}
+        subtitle={`${camera.area ?? 'Main area'}, ${usecaseLabel || 'no use case'}.${position ? ` Camera ${position.index} of ${position.total}.` : ''}`}
+      >
+        <button type="button" onClick={onClose} className={BTN_SECONDARY}>
+          <LayoutGrid aria-hidden className="size-[18px]" /> All cameras
+        </button>
+      </PageHeader>
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="mb-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_374px]">
         {/* Video */}
-        <div className="flex min-w-0 flex-col gap-3">
-          <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-2xl bg-[#1b2822]">
-            {isDebug ? (
-              // Debug view: unmounts player, displays direct server annotated MJPEG debug frames
+        <div className="flex min-w-0 flex-col gap-4">
+          <div ref={videoRef} className={`relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-[20px] bg-[linear-gradient(160deg,#34314f_0%,#1b1a2e_100%)] ${frame}`}>
+            {isDebug && canDebug && debugUc ? (
+              // Developer view: the engine's annotated MJPEG for one use case (SUPERADMIN only).
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={`/media/debug/${camera.id}`} alt={`Debug Stream ${camera.name}`} className="size-full object-contain" />
+              <img
+                src={`/media/debug/${encodeURIComponent(camera.id)}/${encodeURIComponent(debugUc)}`}
+                alt={`Debug stream ${camera.name}, ${debugUc}`}
+                className="size-full object-contain"
+              />
             ) : (
               <LiveVideo
                 key={primaryUrl ?? 'none'}
                 cameraId={camera.id}
-                alt={`Snapshot Kamera ${camera.name}`}
+                alt={`Camera snapshot ${camera.name}`}
                 url={primaryUrl}
                 fallbackUrl={fallbackUrl}
-                emptyText={health === 'off' ? 'Kamera offline' : 'Menunggu frame…'}
-                overlay={
-                  showOverlay
-                    ? (video, reader) => (
-                        <BoxOverlay
-                          video={video}
-                          cameraId={camera.id}
-                          settings={activeConfig.data?.settings}
-                          extraDelayMs={extraDelayMs}
-                          reader={reader}
-                        />
-                      )
-                    : undefined
-                }
+                emptyText={health === 'off' ? 'Camera not reporting' : 'Waiting for frames…'}
               />
             )}
+            {health !== 'off' && (
+              <span className="pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/45 px-2.5 py-[3px] text-[11px] font-extrabold text-white">
+                <span aria-hidden className="size-1.5 rounded-full bg-[#3dd68c]" />
+                {isDebug ? 'Debug' : 'Live'}
+              </span>
+            )}
+            <span className="pointer-events-none absolute top-3 right-3">
+              <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-extrabold ${h.chip}`}>
+                <span aria-hidden className={`size-[7px] rounded-full ${h.dot}`} />
+                {rejectedReason ? 'Config rejected' : h.label}
+                {status && typeof status.fps === 'number' ? ` · ${status.fps.toFixed(1)} fps` : ''}
+              </span>
+            </span>
+            <span className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col bg-[linear-gradient(180deg,transparent,rgba(0,0,0,0.6))] px-3 pt-5 pb-2.5 text-white">
+              <span className="text-[15px] font-extrabold">{camera.name}</span>
+              <span className="font-mono text-xs text-[#d7dae0]">{camera.id}</span>
+            </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
-            {hasBoth && !isDebug && (
-              <div role="group" aria-label="Stream" className="flex gap-0.5 rounded-[10px] border border-line bg-surface p-[3px]">
-                {(['main', 'sub'] as const).map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    aria-pressed={stream === s}
-                    onClick={() => setStream(s)}
-                    className={`min-h-8 cursor-pointer rounded-lg px-3 ${stream === s ? 'bg-lime font-bold text-forest-dark' : 'font-semibold hover:bg-surface-2'}`}
-                  >
-                    {s === 'main' ? 'Main' : 'Sub'}
-                  </button>
-                ))}
-              </div>
-            )}
-            {!isDebug && (
-              <label className="flex cursor-pointer items-center gap-2 font-semibold">
-                <input type="checkbox" checked={showOverlay} onChange={(e) => setShowOverlay(e.target.checked)} className="size-4 accent-forest" />
-                Kotak deteksi &amp; zona
-              </label>
-            )}
-            <span className="text-xs text-muted">Jika WebRTC gagal, beralih ke frame diam tiap 2 dtk</span>
-          </div>
-
-          {/* SUPERADMIN: Delay Slider */}
-          {isSuperAdmin && (
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-3.5">
-              <div className="flex items-center gap-2">
-                <Sliders aria-hidden className="size-4 text-forest" />
-                <div>
-                  <div className="text-[13px] font-bold text-ink">Kompensasi delay kotak deteksi</div>
-                  <div className="text-xs text-muted">Menyelaraskan kotak AI dengan video (−500 ms s/d +1000 ms)</div>
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <input
-                  type="range"
-                  min={-500}
-                  max={1000}
-                  step={50}
-                  value={extraDelayMs}
-                  onChange={(e) => setExtraDelayMs(Number(e.target.value))}
-                  aria-label="Kompensasi delay"
-                  className="h-2 w-40 cursor-pointer accent-forest"
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              {hasBoth && !isDebug && (
+                <Segmented
+                  label="Stream"
+                  value={stream}
+                  onChange={setStream}
+                  options={[
+                    { value: 'sub', label: 'Sub stream' },
+                    { value: 'main', label: 'Main' },
+                  ]}
                 />
-                <span className="w-16 text-right font-mono text-xs font-bold text-ink">
-                  {extraDelayMs >= 0 ? `+${extraDelayMs}` : extraDelayMs} ms
-                </span>
-                {extraDelayMs !== 0 && (
-                  <button type="button" onClick={() => setExtraDelayMs(0)} className="cursor-pointer text-xs font-semibold text-muted underline hover:text-ink">
-                    Reset
-                  </button>
-                )}
-              </div>
+              )}
+              {isDebug && canDebug && (
+                <label className="inline-flex items-center gap-2 text-sm font-bold text-ink-2">
+                  Debug use case
+                  <select
+                    value={debugUc}
+                    onChange={(e) => setDebugUc(e.target.value)}
+                    className="min-h-10 rounded-xl border border-ink/10 bg-white/80 px-3 text-sm font-bold text-ink"
+                  >
+                    {attached.map((u) => (
+                      <option key={u.useCase} value={u.useCase}>
+                        {ucMeta(u.useCase)?.label ?? u.useCase}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </div>
-          )}
+            <div className="flex gap-2">
+              <button type="button" onClick={onPrev} disabled={!onPrev} aria-label="Previous camera" className={iconBtn}>
+                <ChevronLeft aria-hidden className="size-[18px]" />
+              </button>
+              <button type="button" onClick={onNext} disabled={!onNext} aria-label="Next camera" className={iconBtn}>
+                <ChevronRight aria-hidden className="size-[18px]" />
+              </button>
+              <button type="button" onClick={goFullscreen} aria-label="Full screen" className={iconBtn}>
+                <Maximize aria-hidden className="size-[18px]" />
+              </button>
+            </div>
+          </div>
+
+          <InfoNote>If video fails to load, the view switches to a still image every 2 seconds.</InfoNote>
+
         </div>
 
         {/* Side panel */}
-        <aside aria-label="Info kamera" className="flex flex-col gap-3.5">
-          <section className="rounded-2xl border border-line bg-surface p-4">
-            <h2 className="mb-2.5 text-[15px] font-extrabold">Sekarang</h2>
-            {!status ? (
-              <p className="text-sm text-muted">Kamera tidak melapor.</p>
-            ) : liveEntries.length === 0 ? (
-              <p className="text-sm text-muted">Belum ada keadaan live dari engine.</p>
+        <aside aria-label="Camera info" className="flex min-w-0 flex-col gap-5">
+          <section className={`${GLASS_SURFACE} flex flex-col gap-3.5 rounded-3xl p-[22px]`}>
+            <h2 className="text-lg font-extrabold">Now</h2>
+            {attached.length === 0 ? (
+              <p className="text-sm text-muted">No use case attached to this camera yet.</p>
+            ) : !status ? (
+              <p className="text-sm text-muted">Camera not reporting.</p>
             ) : (
-              <div className="grid grid-cols-2 gap-2">
-                {liveEntries.map(([k, v]) => (
-                  <div key={k} className="flex min-w-0 flex-col rounded-[10px] bg-bg p-2.5">
-                    <span className="truncate text-[11px] font-bold text-muted">{k}</span>
-                    <span className="truncate text-lg font-extrabold">{fmtValue(v)}</span>
-                  </div>
-                ))}
+              <div className="flex flex-col gap-2.5">
+                {attached.map((u) => {
+                  const { CardSummary } = getUseCaseUi(u.useCase);
+                  return (
+                    <div key={u.useCase} className="rounded-2xl border border-ink/[0.06] bg-white/80 p-3.5">
+                      <CardSummary useCaseId={u.useCase} useCase={ucMeta(u.useCase)} live={readUseCaseLive(status, u.useCase)} enabled={u.enabled} />
+                    </div>
+                  );
+                })}
               </div>
             )}
+            <div className="flex flex-col gap-2" title="Marking events is coming soon">
+              <button type="button" disabled className={`${BTN_PRIMARY} w-full justify-start`}>
+                <Check aria-hidden className="size-[18px]" /> Mark resolved
+              </button>
+              <button type="button" disabled className={`${BTN_SECONDARY} w-full justify-start`}>
+                <X aria-hidden className="size-[18px]" /> False alarm
+              </button>
+              <span className="text-xs font-semibold text-muted">Resolve and false alarm are coming soon.</span>
+            </div>
           </section>
 
-          <section className="rounded-2xl border border-line bg-surface p-4 text-[13px]">
-            <h2 className="mb-2.5 text-[15px] font-extrabold">Engine</h2>
-            <dl className="flex flex-col gap-1.5">
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted">State</dt>
-                <dd className="font-mono text-xs font-semibold">{status?.state ?? 'OFFLINE'}</dd>
-              </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted">Frame terakhir</dt>
-                <dd className="font-semibold">{ago(status?.lastFrameAt)}</dd>
-              </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted">Konfigurasi</dt>
-                <dd className="text-right font-semibold">
-                  {applied == null
-                    ? '—'
-                    : `v${applied} · ${status?.configError ? 'ditolak' : applied === camera.activeVersion ? 'diterapkan' : 'menunggu engine'}`}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted">Restart</dt>
-                <dd className="font-semibold">{status?.restarts ?? '—'}</dd>
-              </div>
-            </dl>
-            {status?.configError && (
-              <p className="mt-2.5 rounded-[10px] bg-crit-bg px-3 py-2 text-xs font-semibold text-crit-ink">{status.configError}</p>
-            )}
-          </section>
-
-          {/* MANAGER & SUPERADMIN: stream info */}
-          {isManagerOrAbove && <StreamPanel cameraId={camera.id} />}
-
-          <section className="rounded-2xl border border-line bg-surface p-4">
-            <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-[15px] font-extrabold">Kejadian kamera ini</h2>
-              <Link href="/events" className="text-[13px] font-bold text-forest hover:underline">
-                Semua →
+          <section className={`${GLASS_SURFACE} flex flex-col gap-2 rounded-3xl p-[22px]`}>
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-extrabold">Events on this camera</h2>
+              <Link href="/events" className="text-sm font-extrabold text-accent hover:underline">
+                All
               </Link>
             </div>
             {events.isLoading ? (
-              <p className="text-sm text-muted">Memuat…</p>
+              <p className="text-sm text-muted">Loading…</p>
             ) : (events.data?.rows ?? []).length === 0 ? (
-              <p className="text-sm text-muted">Belum ada kejadian hari ini.</p>
+              <p className="text-sm text-muted">No events today yet.</p>
             ) : (
-              <ul className="-mx-4">
+              <ul>
                 {(events.data?.rows ?? []).map((e) => (
-                  <li key={e.id} className="flex items-center gap-2.5 border-t border-line-soft px-4 py-2 text-[13px]">
-                    <span className="w-11 shrink-0 font-mono text-xs text-muted">{fmtLocalTime(e.time).slice(0, 5)}</span>
-                    <span className="min-w-0 flex-1 truncate font-semibold capitalize">{e.type.replace(/_/g, ' ')}</span>
+                  <li key={e.id} className="flex items-center gap-3 rounded-xl px-2 py-3 text-sm">
+                    <span className="w-11 shrink-0 text-muted tabular-nums">{fmtLocalTime(e.time).slice(0, 5)}</span>
+                    <span className="min-w-0 flex-1 truncate font-extrabold capitalize">{e.type.replace(/_/g, ' ')}</span>
                     <SeverityBadge severity={e.severity} />
                   </li>
                 ))}
               </ul>
             )}
           </section>
+
+          <section className={`${GLASS_SURFACE} flex flex-col gap-1 rounded-3xl p-[22px]`}>
+            <h2 className="mb-1.5 text-lg font-extrabold">Camera health</h2>
+            <dl className="text-[15px]">
+              {[
+                ['Engine', status?.state ?? 'OFFLINE'],
+                ['Last frame', ago(status?.lastFrameAt)],
+                ['FPS', status && typeof status.fps === 'number' ? status.fps.toFixed(1) : '—'],
+                ...enabledUcs.map((u) => [
+                  `Config · ${ucMeta(u.useCase)?.label ?? u.useCase}`,
+                  `v${u.activeVersion}, ${CONFIG_LABEL[ucConfigState(u, status)]}`,
+                ]),
+                ['Restarts', status?.restarts ?? '—'],
+              ].map(([k, v]) => (
+                <div key={String(k)} className="flex justify-between gap-3 border-t border-ink/[0.08] py-2.5">
+                  <dt className="text-ink-2">{k}</dt>
+                  <dd className="text-right font-extrabold">{String(v)}</dd>
+                </div>
+              ))}
+            </dl>
+            {errors.map(([uc, err]) => (
+              <p key={uc} className="rounded-xl bg-crit-bg px-3 py-2 text-xs font-semibold text-crit-ink">
+                {ucMeta(uc)?.label ?? uc}: {err}
+              </p>
+            ))}
+            {(isManagerOrAbove || isSuperAdmin) && (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {isManagerOrAbove && (
+                  <Link href={`/operational/${encodeURIComponent(camera.id)}`} className={`${BTN_SECONDARY} min-h-10 px-3.5`}>
+                    <Settings2 aria-hidden className="size-4" /> Use cases &amp; zones
+                  </Link>
+                )}
+                {canDebug && (
+                  <button
+                    type="button"
+                    aria-pressed={isDebug}
+                    onClick={() => setIsDebug(!isDebug)}
+                    className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 text-sm font-extrabold ${
+                      isDebug ? 'bg-ink text-white' : 'text-ink-2 hover:bg-white'
+                    }`}
+                  >
+                    <Bug aria-hidden className="size-4" /> Debug mode
+                  </button>
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* MANAGER & SUPERADMIN: stream info */}
+          {isManagerOrAbove && <StreamPanel cameraId={camera.id} />}
         </aside>
       </div>
-    </div>
+    </>
   );
 }
 

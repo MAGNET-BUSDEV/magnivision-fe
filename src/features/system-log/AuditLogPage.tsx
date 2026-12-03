@@ -13,7 +13,7 @@ import { PageHeader, Card, Table } from "@/components/ui";
 import { CsvLink } from "@/components/CsvLink";
 import { fmtLocalTime, localDayRange } from "@/lib/time";
 import { useToday } from "@/lib/useToday";
-import type { AuditRowDto } from "@/api/generated/zooVisionAPI.schemas";
+import type { AuditRowDto } from "@/api/generated/magniVisionAPI.schemas";
 
 export function AuditLogPage({ date: picked }: { date?: string } = {}) {
   const today = useToday();
@@ -84,8 +84,8 @@ export function AuditLogPage({ date: picked }: { date?: string } = {}) {
   return (
     <RequireRole min="MANAGER">
       <PageHeader
-        title="Log sistem"
-        subtitle="Jejak perubahan konfigurasi kamera, model, akun, dan ekspor data."
+        title="System log"
+        subtitle="Change history, sign-ins and engine reports."
         date={pickedDate}
       >
         <CsvLink
@@ -102,15 +102,15 @@ export function AuditLogPage({ date: picked }: { date?: string } = {}) {
       <SystemLogTabs />
 
       {/* Filter toolbar */}
-      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="mb-5 grid rounded-3xl border border-white/80 bg-white/[0.66] p-[18px] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_12px_32px_rgba(27,26,46,0.06)] items-end grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="relative">
           <Search className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" />
           <input
             type="text"
             value={actorSearch}
             onChange={(e) => handleFilterChange(setActorSearch, e.target.value)}
-            placeholder="Cari nama pengguna / aktor..."
-            className="w-full rounded-2xl border border-line bg-surface py-2.5 pl-10 pr-4 text-xs font-semibold text-ink focus:border-lime focus:outline-none"
+            placeholder="Search user or actor…"
+            className="w-full min-h-11 rounded-xl border border-ink/10 bg-white py-2.5 pl-10 pr-4 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
           />
         </div>
 
@@ -118,15 +118,15 @@ export function AuditLogPage({ date: picked }: { date?: string } = {}) {
           <select
             value={entityFilter}
             onChange={(e) => handleFilterChange(setEntityFilter, e.target.value)}
-            className="w-full appearance-none rounded-2xl border border-line bg-surface py-2.5 px-4 text-xs font-semibold text-ink focus:border-lime focus:outline-none"
+            className="w-full appearance-none min-h-11 rounded-xl border border-ink/10 bg-white py-2.5 px-4 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
           >
-            <option value="ALL">Semua Entitas Sistem</option>
-            <option value="camera">Kamera (camera)</option>
-            <option value="camera_config">Konfigurasi Kamera (camera_config)</option>
-            <option value="model">Model AI (model)</option>
-            <option value="user">Pengguna (user)</option>
-            <option value="api_token">Token API (api_token)</option>
-            <option value="export">Ekspor CSV (export)</option>
+            <option value="ALL">All entities</option>
+            <option value="camera">Camera (camera)</option>
+            <option value="camera_config">Camera config (camera_config)</option>
+            <option value="model">AI model (model)</option>
+            <option value="user">User (user)</option>
+            <option value="api_token">API token (api_token)</option>
+            <option value="export">CSV export (export)</option>
           </select>
         </div>
 
@@ -136,26 +136,26 @@ export function AuditLogPage({ date: picked }: { date?: string } = {}) {
             id="audit-only-check"
             checked={auditCameraOnly}
             onChange={(e) => handleFilterChange(setAuditCameraOnly, e.target.checked)}
-            className="size-4 rounded border-line text-forest focus:ring-lime"
+            className="size-4 rounded border-line text-forest focus:ring-accent/30"
           />
           <label htmlFor="audit-only-check" className="text-xs font-bold text-ink cursor-pointer">
-            Hanya Kamera Audit Sensitif
+            Sensitive audit cameras only
           </label>
         </div>
       </div>
 
       <Card
-        title={`Entri Log Audit (${rows.length} Baris)`}
-        subtitle="Diurutkan kronologis dari perubahan terbaru. Baris kamera audit ditandai khusus."
+        title={`Audit entries (${rows.length})`}
+        subtitle="Newest first. Rows for audit cameras are marked."
       >
         <Table
           head={[
-            "Waktu",
-            "Aktor / Pengguna",
-            "Aksi & Entitas",
+            "Time",
+            "Actor",
+            "Action and entity",
             "Target / ID",
-            "Alamat IP",
-            "Perubahan Data",
+            "IP address",
+            "Changes",
           ]}
           rows={rows.map((r) => {
             const isExpanded = expandedRowId === r.id;
@@ -166,14 +166,14 @@ export function AuditLogPage({ date: picked }: { date?: string } = {}) {
                 <span>{fmtLocalTime(r.time)}</span>
                 {r.auditCamera && (
                   <span className="mt-1 w-fit rounded-full bg-warn-bg px-2 py-0.5 text-[9px] font-extrabold text-gold-ink border border-warn/25">
-                    Kamera Audit
+                    Audit camera
                   </span>
                 )}
               </div>,
 
               <div key="actor" className="flex flex-col">
                 <span className="font-extrabold text-forest">{r.actorName}</span>
-                <span className="text-[10px] text-muted">Tipe: {r.actorType}</span>
+                <span className="text-[10px] text-muted">Type: {r.actorType}</span>
               </div>,
 
               <div key="action" className="flex flex-col">
@@ -194,10 +194,10 @@ export function AuditLogPage({ date: picked }: { date?: string } = {}) {
                   <button
                     type="button"
                     onClick={() => setExpandedRowId(isExpanded ? null : r.id)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface px-2.5 py-1 text-xs font-bold text-forest hover:bg-lime/10"
+                    className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface px-2.5 py-1 text-xs font-bold text-forest hover:bg-violet-50"
                   >
                     <Eye className="size-3" />
-                    <span>{isExpanded ? "Tutup Diff" : "Lihat Diff"}</span>
+                    <span>{isExpanded ? "Hide diff" : "View diff"}</span>
                   </button>
                 ) : (
                   <span className="text-muted text-xs">—</span>
@@ -207,17 +207,17 @@ export function AuditLogPage({ date: picked }: { date?: string } = {}) {
           })}
           empty={
             auditQuery.isLoading
-              ? "Memuat log audit..."
+              ? "Loading audit log…"
               : rows.length === 0
-              ? `Tidak ada catatan audit yang cocok pada tanggal ${pickedDate}.`
+              ? `No matching audit entries on ${pickedDate}.`
               : undefined
           }
         />
 
         {/* Expanded Diff Preview Modal / Drawer */}
         {expandedRowId && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-            <div className="w-full max-w-2xl rounded-2xl border border-line bg-surface p-6 shadow-2xl">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(27,26,46,0.35)] p-4">
+            <div className="w-full max-w-2xl rounded-3xl border border-white/80 bg-white p-6 shadow-[0_24px_60px_rgba(27,26,46,0.22)]">
               {(() => {
                 const item = rows.find((r) => r.id === expandedRowId);
                 if (!item) return null;
@@ -226,9 +226,9 @@ export function AuditLogPage({ date: picked }: { date?: string } = {}) {
                   <div>
                     <div className="flex items-center justify-between border-b border-line pb-3">
                       <div>
-                        <h3 className="text-base font-extrabold text-ink">Perbandingan Nilai (Diff)</h3>
+                        <h3 className="text-base font-extrabold text-ink">Diff</h3>
                         <p className="text-xs text-muted">
-                          {item.action} pada {item.entity} ({item.entityId ?? "—"}) oleh {item.actorName}
+                          {item.action} on {item.entity} ({item.entityId ?? "—"}) by {item.actorName}
                         </p>
                       </div>
                       <button
@@ -242,16 +242,16 @@ export function AuditLogPage({ date: picked }: { date?: string } = {}) {
 
                     <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 text-xs font-mono">
                       <div className="rounded-2xl border border-crit/25 bg-crit-bg p-4">
-                        <div className="text-[11px] font-extrabold text-crit-ink uppercase mb-2">Sebelumnya (Before)</div>
+                        <div className="text-[11px] font-extrabold text-crit-ink uppercase mb-2">Before</div>
                         <pre className="text-ink-2 whitespace-pre-wrap break-all text-[11px]">
-                          {JSON.stringify(item.before, null, 2) || "Tidak ada data sebelumnya"}
+                          {JSON.stringify(item.before, null, 2) || "No previous data"}
                         </pre>
                       </div>
 
                       <div className="rounded-2xl border border-good/25 bg-good-bg p-4">
-                        <div className="text-[11px] font-extrabold text-good uppercase mb-2">Sesudahnya (After)</div>
+                        <div className="text-[11px] font-extrabold text-good uppercase mb-2">After</div>
                         <pre className="text-ink-2 whitespace-pre-wrap break-all text-[11px]">
-                          {JSON.stringify(item.after, null, 2) || "Tidak ada data perubahan"}
+                          {JSON.stringify(item.after, null, 2) || "No changed data"}
                         </pre>
                       </div>
                     </div>
@@ -268,10 +268,10 @@ export function AuditLogPage({ date: picked }: { date?: string } = {}) {
               type="button"
               disabled={auditQuery.isFetching}
               onClick={handleLoadMore}
-              className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-5 py-2.5 text-xs font-extrabold text-forest shadow-sm transition hover:border-lime hover:bg-lime/10 disabled:opacity-50"
+              className="inline-flex items-center gap-2 min-h-11 rounded-xl border border-ink/10 bg-white/[0.72] px-[18px] text-sm font-extrabold text-ink transition hover:bg-white disabled:opacity-50"
             >
               <RefreshCw className={`size-3.5 ${auditQuery.isFetching ? "animate-spin" : ""}`} />
-              Muat Halaman Berikutnya
+              Load next page
             </button>
           </div>
         )}

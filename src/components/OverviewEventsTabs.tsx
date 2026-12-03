@@ -43,15 +43,15 @@ export function OverviewEventsTabs({
               }`}
             >
               <BarChart3 className="size-3.5" />
-              <span>Ringkasan Tipe Event</span>
+              <span>Event types</span>
               <span
                 className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold transition-colors ${
                   activeTab === "summary"
-                    ? "bg-lime/20 text-lime"
+                    ? "bg-violet-100 text-lime"
                     : "bg-surface text-forest"
                 }`}
               >
-                {opCount.toLocaleString("id-ID")}
+                {opCount.toLocaleString("en-US")}
               </span>
             </button>
 
@@ -73,11 +73,11 @@ export function OverviewEventsTabs({
                     : alertsCount > 0
                     ? "bg-amber-500 text-white font-black"
                     : activeTab === "alerts"
-                    ? "bg-lime/20 text-lime"
+                    ? "bg-violet-100 text-lime"
                     : "bg-surface text-forest"
                 }`}
               >
-                {alertsCount.toLocaleString("id-ID")}
+                {alertsCount.toLocaleString("en-US")}
               </span>
             </button>
           </div>
@@ -86,9 +86,9 @@ export function OverviewEventsTabs({
         {/* Action Link to Full Log */}
         <Link
           href={`/events${isToday ? "" : `?date=${date}`}`}
-          className="inline-flex items-center gap-1.5 rounded-full bg-lime/20 px-3.5 py-1.5 text-xs font-black text-forest hover:bg-lime/30 transition-all hover:scale-[1.02]"
+          className="inline-flex items-center gap-1.5 rounded-full bg-violet-100 px-3.5 py-1.5 text-xs font-black text-forest hover:bg-violet-200 transition-all hover:scale-[1.02]"
         >
-          Lihat Log Lengkap <ArrowRight aria-hidden className="size-3.5" />
+          View full log <ArrowRight aria-hidden className="size-3.5" />
         </Link>
       </div>
 

@@ -37,8 +37,8 @@ export function DiskBanner() {
           >
             <HardDrive aria-hidden className="size-4 shrink-0" />
             <span>
-              {w.severity === "critical" ? "Kritis: " : ""}Disk {w.path} terisi {w.usedPercent}% (sisa{" "}
-              {(w.freeBytes / 1e9).toFixed(1)} GB)
+              {w.severity === "critical" ? "Critical: " : ""}Disk {w.path} is {w.usedPercent}% full (
+              {(w.freeBytes / 1e9).toFixed(1)} GB free)
             </span>
           </div>
         ))}
@@ -46,8 +46,8 @@ export function DiskBanner() {
       <button
         type="button"
         onClick={() => setDismissed(true)}
-        aria-label="Tutup peringatan disk"
-        className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border border-line bg-surface text-forest hover:bg-lime/20"
+        aria-label="Close disk warning"
+        className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border border-line bg-surface text-forest hover:bg-violet-100"
       >
         <X aria-hidden className="size-4" />
       </button>
