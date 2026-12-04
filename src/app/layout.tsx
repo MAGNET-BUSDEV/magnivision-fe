@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist_Mono, Nunito } from "next/font/google";
+import { Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { CommandCenterShell } from "@/components/CommandCenterShell";
 import { Providers } from "@/app/providers";
 import { AuthProvider } from "@/auth/AuthProvider";
@@ -8,9 +8,9 @@ import { LiveProvider } from "@/live/LiveProvider";
 import { AuditNoticeToaster } from "@/features/system-log/AuditNoticeToaster";
 import "./globals.css";
 
-// Nunito for UI text (Magnivision brand); Geist Mono for IDs, times and figures.
-const nunito = Nunito({
-  variable: "--font-nunito",
+// Plus Jakarta Sans for UI text; Geist Mono for IDs, times and figures.
+const jakarta = Plus_Jakarta_Sans({
+  variable: "--font-jakarta",
   subsets: ["latin"],
 });
 
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" data-theme="light" className={`${nunito.variable} ${geistMono.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang="en" data-scroll-behavior="smooth" data-theme="light" className={`${jakarta.variable} ${geistMono.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="min-h-full bg-bg font-sans text-ink selection:bg-violet-200 selection:text-ink">
         <Providers>
           <AuthProvider>

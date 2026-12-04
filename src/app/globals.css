@@ -102,7 +102,7 @@
   --color-violet-200: var(--violet-200);
   --color-violet-700: var(--violet-700);
   --color-violet-800: var(--violet-800);
-  --font-sans: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 

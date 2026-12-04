@@ -230,7 +230,7 @@ export function CommandCenterShell({
 
       {/* ── Sidebar: a floating glass panel on desktop (collapsible), a drawer on mobile ── */}
       <aside
-        className={`${GLASS} fixed inset-y-0 left-0 z-50 flex flex-col text-ink transition-[width,transform] duration-300 ease-in-out max-lg:overflow-y-auto max-lg:overscroll-contain lg:static lg:h-auto lg:self-start lg:rounded-[26px] [@media(min-width:1024px)_and_(min-height:740px)]:sticky [@media(min-width:1024px)_and_(min-height:740px)]:top-4 ${
+        className={`${GLASS} fixed inset-y-0 left-0 z-50 flex flex-col text-ink transition-[width,transform] duration-300 ease-in-out max-lg:overflow-y-auto max-lg:overscroll-contain lg:sticky lg:top-4 lg:bottom-auto lg:h-[calc(100dvh-2rem)] lg:rounded-[26px] ${
           collapsed ? "lg:w-[84px]" : "lg:w-[252px]"
         } ${mobileOpen ? "w-[min(280px,85vw)] translate-x-0 bg-white/95" : "w-[min(280px,85vw)] -translate-x-full lg:translate-x-0"}`}
       >
@@ -261,11 +261,11 @@ export function CommandCenterShell({
           )}
         </div>
 
-        <nav aria-label="Main navigation" className="flex-1 px-3 pb-1">
+        <nav aria-label="Main navigation" className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 pb-1">
           {sections.map((sec) => (
-            <div key={sec.title || "main"} className="flex flex-col gap-0.5">
-              {sec.title && !collapsed && <div className="px-3.5 pt-2.5 pb-0.5 text-xs font-bold text-muted">{sec.title}</div>}
-              {sec.title && collapsed && <div className="mx-auto my-1.5 h-px w-8 bg-line" />}
+            <div key={sec.title || "main"} className="flex flex-col gap-1.5">
+              {sec.title && !collapsed && <div className="px-3.5 pt-2 pb-1 text-xs font-bold text-muted">{sec.title}</div>}
+              {sec.title && collapsed && <div className="mx-auto my-2 h-px w-8 bg-line" />}
               {sec.items.map((item) => {
                 const { href, label, sub, Icon, external } = item;
                 const active = isNavActive(item, path);
