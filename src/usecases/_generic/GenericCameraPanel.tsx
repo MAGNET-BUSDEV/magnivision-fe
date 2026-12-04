@@ -46,7 +46,7 @@ export function GenericCameraPanel({ camera, useCaseId, useCase, live }: CameraP
           ))}
         </div>
       )}
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <Card title="Events per hour" subtitle={statsQuery.isLoading ? "Loading…" : `${total.toLocaleString("en-US")} events today`}>
           <HourlyBars data={hourly} series={[{ key: "events", label: "Events" }]} />
         </Card>

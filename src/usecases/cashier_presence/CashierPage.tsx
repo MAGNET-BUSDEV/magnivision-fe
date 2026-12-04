@@ -259,7 +259,7 @@ export function CashierPage({ date: picked }: { date?: string }) {
           />
         </Tiles>
 
-        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
           <Card title="Unattended minutes per hour">
             <HourlyBars data={hourlyData} unit=" m" series={[{ key: "unattendedMin", label: "Unattended min" }]} />
           </Card>

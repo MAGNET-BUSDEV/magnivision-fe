@@ -2,13 +2,16 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Camera, Search } from "lucide-react";
+import { ArrowRight, Camera, LayoutGrid, Map as MapIcon, Plus, Search } from "lucide-react";
 import { useCamerasList } from "@/api/generated/cameras/cameras";
 import { useUsecasesList } from "@/api/generated/usecases/usecases";
 import type { CameraViewDto, UseCaseDto } from "@/api/generated/magniVisionAPI.schemas";
 import type { CameraStatus } from "@/contract/web";
 import { useStatus } from "@/live";
-import { Badge, GLASS_SURFACE, InfoNote, PageHeader, Segmented } from "@/components/ui";
+import { Badge, BTN_PRIMARY, GLASS_SURFACE, InfoNote, PageHeader, Segmented } from "@/components/ui";
+import { useMe } from "@/auth/AuthProvider";
+import { roleAtLeast } from "@/auth/roles";
+import { AreasMap } from "@/features/map/AreasMap";
 import { cameraUseCases, firstConfigError, readUseCaseLive } from "@/lib/camera-usecases";
 import { getUseCaseUi } from "@/usecases/registry";
 
@@ -96,8 +99,31 @@ function CameraCard({ camera, status, catalog }: { camera: CameraViewDto; status
   );
 }
 
-// Areas (camera-centric): every camera with a summary of each use case it runs (contract v0.7+, spec §3.5 A).
-export function OperationalPage() {
+function ViewSwitch({ view }: { view: "grid" | "map" }) {
+  const item = (v: "grid" | "map", label: string, Icon: typeof Camera) => (
+    <Link
+      href={v === "map" ? "/operational?view=map" : "/operational"}
+      aria-current={view === v ? "page" : undefined}
+      className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-[9px] px-3 text-[13px] whitespace-nowrap ${
+        view === v ? "bg-ink font-extrabold text-white" : "font-bold text-ink-2 hover:bg-white"
+      }`}
+    >
+      <Icon aria-hidden className="size-4" />
+      {label}
+    </Link>
+  );
+  return (
+    <nav aria-label="View" className="inline-flex gap-0.5 rounded-xl border border-ink/[0.06] bg-white/[0.65] p-1">
+      {item("grid", "Grid", LayoutGrid)}
+      {item("map", "Map", MapIcon)}
+    </nav>
+  );
+}
+
+// Areas (camera-centric): every camera with a summary of each use case it runs (contract v0.7+, spec §3.5 A), as a grid
+// or on the site map.
+export function OperationalPage({ view = "grid", cam }: { view?: "grid" | "map"; cam?: string }) {
+  const { me } = useMe();
   const camerasQuery = useCamerasList();
   const usecasesQuery = useUsecasesList();
   const { cameras: liveStatus } = useStatus();
@@ -125,10 +151,21 @@ export function OperationalPage() {
     <>
       <PageHeader
         title="Areas"
-        subtitle={camerasQuery.isLoading ? "Loading cameras…" : `${cameras.length} cameras, ${online} online. Each card shows what every use case on the camera sees right now.`}
-      />
+        subtitle={
+          camerasQuery.isLoading
+            ? "Loading cameras…"
+            : `${cameras.length} cameras, ${online} online. ${view === "map" ? "Each pin is a camera on the site." : "Each card shows what every use case on the camera sees right now."}`
+        }
+      >
+        {roleAtLeast(me?.role ?? "USER", "SUPERADMIN") && (
+          <Link href="/config/cameras/new" className={BTN_PRIMARY}>
+            <Plus aria-hidden className="size-[18px]" /> Set up camera
+          </Link>
+        )}
+      </PageHeader>
 
       <div className="mb-5 flex flex-wrap items-center gap-2">
+        <ViewSwitch view={view} />
         <Segmented
           label="Filter by area"
           value={area}
@@ -172,6 +209,10 @@ export function OperationalPage() {
         </label>
       </div>
 
+      {view === "map" ? (
+        <AreasMap cameras={shown} status={liveStatus} catalog={usecasesQuery.data ?? []} initialCamera={cam} />
+      ) : (
+      <>
       <div className="mb-5">
         <InfoNote>Open a camera to see each use case in detail, switch use cases on or off, and edit their zones.</InfoNote>
       </div>
@@ -186,6 +227,8 @@ export function OperationalPage() {
             <CameraCard key={c.id} camera={c} status={liveStatus[c.id]} catalog={catalog} />
           ))}
         </section>
+      )}
+      </>
       )}
     </>
   );

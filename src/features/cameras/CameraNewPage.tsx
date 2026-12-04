@@ -5,21 +5,19 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Save, AlertCircle, Info, CheckCircle2 } from "lucide-react";
 import { useCamerasCreate } from "@/api/generated/cameras/cameras";
-import { useUsecasesList } from "@/api/generated/usecases/usecases";
 import { RequireRole } from "@/auth/RequireRole";
 import { PageHeader, Card } from "@/components/ui";
 import { ApiError } from "@/api/http";
 import type { CreateCameraDto, SourceType, StreamChoice } from "@/api/generated/magniVisionAPI.schemas";
-import { schemaDefaults } from "@/lib/schema-defaults";
+import { SetupStepper } from "@/features/cameras/setup/SetupStepper";
 
+// Step 1 of camera setup: the camera and its stream. Use cases, zones and starting follow in the setup wizard.
 export function CameraNewPage() {
   const router = useRouter();
-  const usecasesQuery = useUsecasesList();
 
   const [id, setId] = useState("");
   const [name, setName] = useState("");
   const [area, setArea] = useState("");
-  const [useCase, setUseCase] = useState("vehicle_gate");
   const [sourceType, setSourceType] = useState<SourceType>("RTSP");
   const [mainStreamUrl, setMainStreamUrl] = useState("");
   const [subStreamUrl, setSubStreamUrl] = useState("");
@@ -27,7 +25,6 @@ export function CameraNewPage() {
   const [targetFps, setTargetFps] = useState(15);
   const [inferenceStream, setInferenceStream] = useState<StreamChoice>("MAIN");
   const [auditCamera, setAuditCamera] = useState(false);
-  const [note, setNote] = useState("");
 
   // Recording
   const [recordingEnabled, setRecordingEnabled] = useState(false);
@@ -41,7 +38,7 @@ export function CameraNewPage() {
   const createMutation = useCamerasCreate({
     mutation: {
       onSuccess: (data) => {
-        router.push(`/operational/${encodeURIComponent(data.id)}`);
+        router.push(`/config/cameras/${encodeURIComponent(data.id)}/setup?step=usecases`);
       },
       onError: (err) => {
         if (err instanceof ApiError) {
@@ -68,14 +65,6 @@ export function CameraNewPage() {
     setFieldErrors({});
     setGeneralError(null);
 
-    // Initial default settings from selected use case if available
-    const selectedUc = (usecasesQuery.data ?? []).find((u) => u.id === useCase);
-    // Contract v0.8: use cases are attached as a list (may be empty); settings start from the schema defaults.
-    const defaultSettings =
-      selectedUc?.settingsSchema && typeof selectedUc.settingsSchema === "object" && "default" in selectedUc.settingsSchema
-        ? (selectedUc.settingsSchema.default as Record<string, unknown>)
-        : schemaDefaults(selectedUc?.settingsSchema);
-
     const payload: CreateCameraDto = {
       id: id.trim(),
       name: name.trim(),
@@ -87,9 +76,8 @@ export function CameraNewPage() {
       targetFps: Number(targetFps),
       inferenceStream,
       auditCamera,
-      useCases: useCase
-        ? [{ useCase, targetFps: Number(targetFps), settings: defaultSettings ?? {}, note: note.trim() ? note.trim() : undefined }]
-        : [],
+      // Use cases are picked in the next step of the setup.
+      useCases: [],
       recording: {
         enabled: recordingEnabled,
         stream: inferenceStream,
@@ -102,19 +90,18 @@ export function CameraNewPage() {
     createMutation.mutate({ data: payload });
   };
 
-  const assignableUsecases = (usecasesQuery.data ?? []).filter((u) => u.assignable !== false);
-
   return (
     <RequireRole min="SUPERADMIN">
       <PageHeader
-        crumbs={[{ label: "Cameras", href: "/config/cameras" }, { label: "Add camera" }]}
-        title="Add camera"
-        subtitle="Register the stream source and pick a use case. Zones are drawn after the camera is created."
+        crumbs={[{ label: "Cameras", href: "/config/cameras" }, { label: "Set up camera" }]}
+        title="Set up camera"
+        subtitle="Name the camera and connect its stream. Next you pick what its AI does and draw the zones."
       >
         <Link href="/config/cameras" className="min-h-11 px-2 text-sm leading-[44px] font-extrabold text-ink-2 hover:text-ink">
           Cancel
         </Link>
       </PageHeader>
+      <SetupStepper current="camera" />
 
       {generalError && (
         <div role="alert" className="mb-6 rounded-2xl border border-crit/25 bg-crit-bg p-4 text-xs font-bold text-crit-ink">
@@ -187,28 +174,6 @@ export function CameraNewPage() {
               )}
             </div>
 
-            <div>
-              <label htmlFor="cam-usecase" className="block text-[13px] font-extrabold text-ink">
-                First AI use case
-              </label>
-              <p className="mb-1.5 text-[11px] text-muted">More use cases can be added on the camera page later</p>
-              <select
-                id="cam-usecase"
-                value={useCase}
-                onChange={(e) => setUseCase(e.target.value)}
-                className="w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
-              >
-                <option value="">None for now</option>
-                {assignableUsecases.map((u) => (
-                  <option key={u.id} value={u.id} disabled={u.licensed === false}>
-                    {u.label} ({u.id}){u.licensed === false ? " · not licensed" : ""}
-                  </option>
-                ))}
-              </select>
-              {(fieldErrors["useCases.0.useCase"] ?? fieldErrors["useCases"]) && (
-                <p className="mt-1 text-[11px] font-bold text-crit">{fieldErrors["useCases.0.useCase"] ?? fieldErrors["useCases"]}</p>
-              )}
-            </div>
           </div>
         </Card>
 
@@ -238,7 +203,7 @@ export function CameraNewPage() {
               <input
                 id="cam-engine"
                 type="text"
-                pattern="^[a-z0-9_-]{1,32}$"
+                pattern="^[a-z0-9_\-]{1,32}$"
                 value={engineGroup}
                 onChange={(e) => setEngineGroup(e.target.value)}
                 placeholder="default"
@@ -418,7 +383,7 @@ export function CameraNewPage() {
             className="inline-flex items-center gap-2 min-h-11 rounded-xl bg-accent px-[18px] text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(110,86,207,0.32)] transition hover:bg-accent-hover disabled:opacity-50"
           >
             <Save className="size-4" />
-            {createMutation.isPending ? "Saving camera…" : "Save and set zones"}
+            {createMutation.isPending ? "Saving camera…" : "Save and pick use cases"}
           </button>
         </div>
       </form>

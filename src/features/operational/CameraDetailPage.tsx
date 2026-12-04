@@ -4,11 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { Bug, ExternalLink, Plus, Settings2, SlidersHorizontal, Trash2, Video } from "lucide-react";
-import { useCamerasGet } from "@/api/generated/cameras/cameras";
+import { useCamerasGet, useCamerasList } from "@/api/generated/cameras/cameras";
+import { CameraOnMap } from "@/features/map/MiniMap";
 import { useUsecasesList } from "@/api/generated/usecases/usecases";
 import { useSiteSettingsGet } from "@/api/generated/site-settings/site-settings";
 import {
-  useCameraUseCasesAttach,
   useCameraUseCasesDetach,
   useCameraUseCasesUpdate,
 } from "@/api/generated/camera-use-cases/camera-use-cases";
@@ -22,10 +22,9 @@ import { BTN_PRIMARY, BTN_SECONDARY, Badge, GLASS_SURFACE, PageHeader, type Tone
 import { Modal } from "@/components/Modal";
 import { LiveVideo } from "@/video/LiveVideo";
 import { cameraUseCases, readUseCaseLive, readUseCaseStatus, ucConfigState, type ConfigState } from "@/lib/camera-usecases";
-import { schemaDefaults } from "@/lib/schema-defaults";
+import { useCaseLimit } from "@/lib/limits";
+import { UseCaseSlots } from "@/features/cameras/setup/SetupStepper";
 import { getUseCaseUi } from "@/usecases/registry";
-
-const DEFAULT_MAX_USE_CASES = 4;
 
 const CONFIG: Record<ConfigState, { label: string; tone: Tone }> = {
   applied: { label: "Applied", tone: "good" },
@@ -46,7 +45,7 @@ function ago(ms: number | null | undefined) {
 function errorText(err: unknown, max: number, fallback: string) {
   if (err instanceof ApiError) {
     if (err.code === "MAX_USE_CASES_REACHED")
-      return `This camera already runs ${max} active use cases, the site limit. Turn one off first, or add this one switched off.`;
+      return `This camera already runs ${max} active use cases, the limit. Turn one off first.`;
     if (err.code === "USE_CASE_ALREADY_ATTACHED") return "This use case is already on the camera.";
     if (err.statusCode === 403) return "Your role cannot make this change.";
     return err.message || fallback;
@@ -84,140 +83,6 @@ function CameraVideo({ camera, status, debugUc }: { camera: CameraViewDto; statu
         </span>
       )}
     </div>
-  );
-}
-
-// ── "+ Add use case": the catalog with licence and quota, attached with the schema's default settings ──
-function AddUseCaseModal({
-  camera,
-  catalog,
-  activeCount,
-  max,
-  onClose,
-  onAdded,
-}: {
-  camera: CameraViewDto;
-  catalog: UseCaseDto[];
-  activeCount: number;
-  max: number;
-  onClose: () => void;
-  onAdded: (useCase: string) => void;
-}) {
-  const queryClient = useQueryClient();
-  const attachedIds = new Set(cameraUseCases(camera).map((u) => u.useCase));
-  const atLimit = activeCount >= max;
-  const [picked, setPicked] = useState<string | null>(null);
-  const [startEnabled, setStartEnabled] = useState(!atLimit);
-  const [error, setError] = useState<string | null>(null);
-
-  const attach = useCameraUseCasesAttach({
-    mutation: {
-      onSuccess: (res) => {
-        void queryClient.invalidateQueries({ queryKey: ["/api/v1/cameras"] });
-        void queryClient.invalidateQueries({ queryKey: [`/api/v1/cameras/${camera.id}`] });
-        void queryClient.invalidateQueries({ queryKey: ["/api/v1/usecases"] });
-        onAdded(res.useCase);
-      },
-      onError: (err) => {
-        setError(errorText(err, max, "Could not add the use case."));
-        if (err instanceof ApiError && err.code === "MAX_USE_CASES_REACHED") setStartEnabled(false);
-      },
-    },
-  });
-
-  const options = catalog.filter((u) => u.assignable !== false);
-  const pickedUc = options.find((u) => u.id === picked);
-
-  const submit = () => {
-    if (!pickedUc) return;
-    setError(null);
-    attach.mutate({
-      id: camera.id,
-      data: { useCase: pickedUc.id, enabled: startEnabled, settings: schemaDefaults(pickedUc.settingsSchema), note: "Added from the camera page" },
-    });
-  };
-
-  return (
-    <Modal
-      wide
-      title="Add a use case"
-      subtitle={`${camera.name} runs ${activeCount} of ${max} active use cases.`}
-      onClose={onClose}
-      footer={
-        <>
-          <button type="button" onClick={onClose} className={BTN_SECONDARY}>
-            Cancel
-          </button>
-          <button type="button" onClick={submit} disabled={!pickedUc || attach.isPending} className={BTN_PRIMARY}>
-            <Plus aria-hidden className="size-4" />
-            {attach.isPending ? "Adding…" : "Add use case"}
-          </button>
-        </>
-      }
-    >
-      {options.length === 0 ? (
-        <p className="py-6 text-center text-sm text-muted">No use cases are available for this site.</p>
-      ) : (
-        <fieldset className="flex flex-col gap-2">
-          <legend className="sr-only">Use case</legend>
-          {options.map((u) => {
-            const attached = attachedIds.has(u.id);
-            const full = u.quota != null && u.used >= u.quota;
-            const disabled = attached || u.licensed === false || full;
-            const reason = attached ? "On this camera" : u.licensed === false ? "Not licensed" : full ? "Quota used up" : null;
-            return (
-              <label
-                key={u.id}
-                className={`flex items-start gap-3 rounded-2xl border p-3.5 transition-colors ${
-                  disabled
-                    ? "cursor-not-allowed border-ink/[0.06] bg-surface-2/60 opacity-70"
-                    : picked === u.id
-                      ? "cursor-pointer border-accent bg-accent/[0.06]"
-                      : "cursor-pointer border-ink/10 bg-white hover:border-accent/40"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="usecase"
-                  value={u.id}
-                  disabled={disabled}
-                  checked={picked === u.id}
-                  onChange={() => setPicked(u.id)}
-                  className="mt-1 size-4 accent-[#6e56cf]"
-                />
-                <span className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="flex flex-wrap items-center gap-2">
-                    <span className="font-extrabold text-ink">{u.label}</span>
-                    <span className="font-mono text-xs text-muted">{u.id}</span>
-                    {reason && <Badge tone={attached ? "info" : "off"}>{reason}</Badge>}
-                  </span>
-                  {u.description && <span className="text-sm text-ink-2">{u.description}</span>}
-                  <span className="text-xs font-semibold text-muted">
-                    {u.category ? `${u.category} · ` : ""}
-                    {u.quota == null ? `${u.used} cameras active · no quota` : `${u.used} of ${u.quota} cameras active`}
-                  </span>
-                </span>
-              </label>
-            );
-          })}
-        </fieldset>
-      )}
-      <label className="mt-4 flex items-start gap-2.5 text-sm text-ink-2">
-        <input type="checkbox" checked={startEnabled} onChange={(e) => setStartEnabled(e.target.checked)} className="mt-0.5 size-4 accent-[#6e56cf]" />
-        <span>
-          <span className="font-bold text-ink">Turn it on right away</span>
-          <br />
-          {atLimit
-            ? `The camera is at its limit of ${max} active use cases, so this one will be added switched off.`
-            : "Settings start from the defaults. Draw its zones after adding it."}
-        </span>
-      </label>
-      {error && (
-        <p role="alert" className="mt-3 rounded-2xl bg-crit-bg px-3.5 py-2.5 text-sm font-semibold text-crit-ink">
-          {error}
-        </p>
-      )}
-    </Modal>
   );
 }
 
@@ -371,19 +236,19 @@ export function CameraDetailPage({ id }: { id: string }) {
   const isSuperAdmin = roleAtLeast(role, "SUPERADMIN");
 
   const cameraQuery = useCamerasGet(id);
+  const camerasQuery = useCamerasList();
   const catalogQuery = useUsecasesList();
   const settingsQuery = useSiteSettingsGet();
   const { cameras: liveStatus } = useStatus();
 
   const [tab, setTab] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
   const [debug, setDebug] = useState(false);
 
   const camera = cameraQuery.data;
   const status = liveStatus[id];
   const catalog = catalogQuery.data ?? [];
   const meta = (uc: string) => catalog.find((u) => u.id === uc);
-  const max = settingsQuery.data?.maxUseCasesPerCamera ?? DEFAULT_MAX_USE_CASES;
+  const max = useCaseLimit(settingsQuery.data?.maxUseCasesPerCamera);
 
   if (cameraQuery.isLoading) {
     return <p className="py-16 text-center text-sm text-muted">Loading camera…</p>;
@@ -452,7 +317,7 @@ export function CameraDetailPage({ id }: { id: string }) {
               ["Last frame", ago(status?.lastFrameAt)],
               ["FPS", status && typeof status.fps === "number" ? status.fps.toFixed(1) : "—"],
               ["Restarts", status?.restarts ?? "—"],
-              ["Use cases", `${activeCount} of ${max} active`],
+              ["Use cases", `${attached.length} of ${max} slots · ${activeCount} on`],
             ].map(([k, v]) => (
               <div key={String(k)} className="flex justify-between gap-3 border-t border-ink/[0.08] py-2.5">
                 <dt className="text-ink-2">{k}</dt>
@@ -460,6 +325,7 @@ export function CameraDetailPage({ id }: { id: string }) {
               </div>
             ))}
           </dl>
+          <CameraOnMap camera={camera} cameras={camerasQuery.data ?? []} />
         </section>
       </div>
 
@@ -470,14 +336,21 @@ export function CameraDetailPage({ id }: { id: string }) {
               AI use cases
             </h2>
             <p className="text-sm text-muted">
-              What the camera&apos;s models report. {activeCount} of {max} active.
+              What the camera&apos;s models report. Up to {max} per camera.
             </p>
           </div>
-          {isSuperAdmin && (
-            <button type="button" onClick={() => setAdding(true)} className={BTN_PRIMARY}>
-              <Plus aria-hidden className="size-4" /> Add use case
-            </button>
-          )}
+          {isSuperAdmin &&
+            (attached.length < max ? (
+              <Link href={`/config/cameras/${encodeURIComponent(camera.id)}/setup?step=usecases`} className={BTN_PRIMARY}>
+                <Plus aria-hidden className="size-4" /> Add use case
+              </Link>
+            ) : (
+              <span className="text-sm font-bold text-muted">All {max} slots used. Remove one to add another.</span>
+            ))}
+        </div>
+
+        <div className={`${GLASS_SURFACE} rounded-3xl p-5`}>
+          <UseCaseSlots names={attached.map((u) => meta(u.useCase)?.label ?? u.useCase)} limit={max} />
         </div>
 
         {attached.length === 0 ? (
@@ -529,19 +402,6 @@ export function CameraDetailPage({ id }: { id: string }) {
         )}
       </section>
 
-      {adding && (
-        <AddUseCaseModal
-          camera={camera}
-          catalog={catalog}
-          activeCount={activeCount}
-          max={max}
-          onClose={() => setAdding(false)}
-          onAdded={(uc) => {
-            setAdding(false);
-            setTab(uc);
-          }}
-        />
-      )}
     </>
   );
 }

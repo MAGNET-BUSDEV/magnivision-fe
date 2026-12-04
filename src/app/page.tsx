@@ -1,4 +1,4 @@
-import { OverviewPage } from "@/usecases/overview/OverviewPage";
+import { ActivityOverview } from "@/usecases/overview/ActivityOverview";
 
 export default async function Page({
   searchParams,
@@ -6,5 +6,5 @@ export default async function Page({
   searchParams: Promise<{ date?: string }>;
 }) {
   const { date } = await searchParams;
-  return <OverviewPage date={date} />;
+  return <ActivityOverview date={date} />;
 }

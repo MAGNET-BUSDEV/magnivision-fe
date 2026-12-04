@@ -1,5 +1,7 @@
 "use client";
 
+import { MAX_USE_CASES_PER_CAMERA, useCaseLimit } from "@/lib/limits";
+import { SiteMapCard } from "@/features/map/SiteMapCard";
 import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Save } from "lucide-react";
@@ -44,7 +46,8 @@ function SiteSettingsForm({ settings, canEdit }: { settings: SiteSettingsDto; ca
   const [timeZone, setTimeZone] = useState(settings.timeZone);
   const [brandSubtitle, setBrandSubtitle] = useState(settings.brandSubtitle ?? "");
   const [brandLogoUrl, setBrandLogoUrl] = useState(settings.brandLogoUrl ?? "");
-  const [maxUseCases, setMaxUseCases] = useState(String(settings.maxUseCasesPerCamera ?? 4));
+  // The frontend caps it at 4 (see lib/limits); a higher server value shows, and saves, as 4.
+  const [maxUseCases, setMaxUseCases] = useState(String(useCaseLimit(settings.maxUseCasesPerCamera)));
   const [days, setDays] = useState<Record<DayKey, string>>({
     recordingRetentionDays: String(settings.recordingRetentionDays),
     snapshotRetentionDays: String(settings.snapshotRetentionDays),
@@ -182,13 +185,13 @@ function SiteSettingsForm({ settings, canEdit }: { settings: SiteSettingsDto; ca
             id="site-max-uc"
             label="Active use cases per camera"
             error={fieldErrors["maxUseCasesPerCamera"]}
-            hint="1 to 16. Turning on or adding a use case beyond this is refused."
+            hint={`1 to ${MAX_USE_CASES_PER_CAMERA}. ${MAX_USE_CASES_PER_CAMERA} is the most a camera can run in real time.`}
           >
             <input
               id="site-max-uc"
               type="number"
               min={1}
-              max={16}
+              max={MAX_USE_CASES_PER_CAMERA}
               required
               disabled={!canEdit}
               value={maxUseCases}
@@ -198,6 +201,8 @@ function SiteSettingsForm({ settings, canEdit }: { settings: SiteSettingsDto; ca
           </Field>
         </div>
       </Card>
+
+      <SiteMapCard />
 
       <Card title="Data retention" subtitle="How long data is kept before it is cleaned up">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

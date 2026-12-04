@@ -55,6 +55,8 @@ interface ZoneEditorInnerProps {
   usecase?: UseCaseDto;
   useCaseId: string;
   userRole: Role;
+  /** Inside the camera setup wizard: no page header, camera tabs or use case pills (the wizard has its own). */
+  embedded?: boolean;
   refetchConfig: () => Promise<unknown>;
 }
 
@@ -66,6 +68,7 @@ function ZoneEditorInner({
   useCaseId,
   userRole,
   refetchConfig,
+  embedded = false,
 }: ZoneEditorInnerProps) {
   const queryClient = useQueryClient();
   const { cameras: liveStatus } = useStatus();
@@ -289,6 +292,8 @@ function ZoneEditorInner({
 
   return (
     <>
+      {!embedded && (
+      <>
       <PageHeader
         crumbs={[{ label: "Cameras", href: "/config/cameras" }, { label: camera?.name ?? id }]}
         tag={`v${baseVersion}`}
@@ -316,6 +321,8 @@ function ZoneEditorInner({
             </Link>
           ))}
         </nav>
+      )}
+      </>
       )}
 
       {/* Save bar: status of the last save, version history, save */}
@@ -922,7 +929,7 @@ function ZoneEditorInner({
   );
 }
 
-export function ZoneEditorPage({ id, useCase: wanted }: { id: string; useCase?: string }) {
+export function ZoneEditorPage({ id, useCase: wanted, embedded = false }: { id: string; useCase?: string; embedded?: boolean }) {
   const { me } = useMe();
   const userRole = (me?.role ?? "USER") as Role;
 
@@ -967,6 +974,7 @@ export function ZoneEditorPage({ id, useCase: wanted }: { id: string; useCase?: 
           usecase={usecase}
           useCaseId={useCaseId as string}
           userRole={userRole}
+          embedded={embedded}
           refetchConfig={() => configQuery.refetch()}
         />
       )}

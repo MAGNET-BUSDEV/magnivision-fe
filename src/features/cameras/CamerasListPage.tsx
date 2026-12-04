@@ -115,7 +115,7 @@ export function CamerasListPage() {
             className={BTN_PRIMARY}
           >
             <Plus className="size-[18px]" />
-            Add camera
+            Set up camera
           </Link>
         ) : (
           <span className="inline-flex min-h-[38px] items-center rounded-[10px] bg-surface-2 px-3 text-xs font-semibold text-ink-2">
