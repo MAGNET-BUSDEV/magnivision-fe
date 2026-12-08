@@ -4,9 +4,12 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, Bell, ChevronDown, ChevronsLeft, ChevronsRight, KeyRound, LogOut, Menu, Search, X } from "lucide-react";
+import { Bell, ChevronDown, ChevronsLeft, ChevronsRight, KeyRound, LogOut, Menu, Search, X } from "lucide-react";
 import { SiteLogo, SiteName } from "./brand/SiteBrand";
-import { NAV_SECTIONS, visibleNav, isNavActive, type Role } from "./nav";
+import { MagnivisionMark, MagnivisionWordmark } from "./brand/MagnivisionMark";
+import { NAV_SECTIONS, CONSOLE_SECTIONS, visibleNav, isNavActive, isConsolePath, type Role } from "./nav";
+import { SiteSwitcher } from "./SiteSwitcher";
+import { useConsoleSites } from "@/features/console/useConsoleSites";
 import { useMe } from "@/auth/AuthProvider";
 import { useAuthLogout } from "@/api/generated/auth/auth";
 import { useStatus } from "@/live";
@@ -53,6 +56,86 @@ function useClock(): string | null {
 }
 
 // Live connection, cameras reporting and the site clock, as one glass pill in the top bar.
+// Phones: the site's logo and name with a one-line live status, in place of the status pill (mockup US-*).
+function MobileBrand({ siteName }: { siteName: string }) {
+  const { cameras, paused } = useStatus();
+  const all = Object.entries(cameras);
+  const online = all.filter(([, c]) => c !== null).length;
+  const waiting = all.length === 0 && !paused;
+  return (
+    <Link href="/" className="flex min-w-0 items-center gap-2.5 sm:hidden">
+      <SiteLogo size={36} className="shrink-0 rounded-[11px]" />
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate text-[15px] font-extrabold text-ink">{siteName}</span>
+        <span className={`inline-flex items-center gap-1.5 text-xs font-bold ${paused ? "text-gold-ink" : waiting ? "text-muted" : "text-good-ink"}`}>
+          <span className={`size-[7px] rounded-full ${paused ? "bg-warn" : waiting ? "bg-off" : "bg-good"}`} />
+          {paused ? "Live data paused" : waiting ? "Connecting…" : `Live · ${online} of ${all.length} cameras`}
+        </span>
+      </span>
+    </Link>
+  );
+}
+
+// Console top bar: how many client sites are down and cameras reporting across connected sites.
+function ConsoleStatusPill() {
+  const { sites } = useConsoleSites();
+  const clock = useClock();
+  const live = sites.filter((s) => s.connected);
+  const down = live.filter((s) => s.health === "down").length;
+  const help = live.filter((s) => s.health === "degraded").length;
+  const cams = live.reduce((a, s) => a + s.camerasTotal, 0);
+  const on = live.reduce((a, s) => a + s.camerasOnline, 0);
+  const tone = down ? ["bg-crit", "text-crit-ink"] : help ? ["bg-warn", "text-gold-ink"] : ["bg-good", "text-good-ink"];
+  const label = down ? `${down} site down` : help ? `${help} site${help > 1 ? "s" : ""} degraded` : "All connected sites OK";
+  return (
+    <Link href="/console" role="status" className={`${GLASS} inline-flex h-11 min-w-0 items-center gap-2.5 rounded-[14px] px-3.5 text-[13px] transition-colors hover:bg-white/80`}>
+      <span className={`size-2 shrink-0 rounded-full ${tone[0]}`} />
+      <span className={`font-bold whitespace-nowrap ${tone[1]}`}>{label}</span>
+      <span className="hidden whitespace-nowrap text-muted sm:inline">
+        · <span className="font-extrabold text-ink">{on} of {cams}</span> cameras reporting across clients
+      </span>
+      <span className="hidden font-mono text-xs whitespace-nowrap text-muted xl:inline" suppressHydrationWarning>
+        {clock ?? ""}
+      </span>
+    </Link>
+  );
+}
+
+// Superadmin (Magnet staff) inside a client site: who they are acting as, and the way back to the console.
+function SupportBanner() {
+  const siteName = useConsoleSites().current.name;
+  return (
+    <div role="status" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] bg-ink px-3.5 py-2.5 text-sm text-white">
+      <span aria-hidden className="size-2 shrink-0 rounded-full bg-violet-300" />
+      <span className="min-w-0 flex-1">
+        You are in <b>{siteName}</b> as Magnet support. Every change is written to this site&apos;s{" "}
+        <Link href="/system-log/audit" className="font-bold text-violet-200 underline-offset-2 hover:underline">
+          audit log
+        </Link>
+        .
+      </span>
+      <Link href="/console" className="font-extrabold whitespace-nowrap text-violet-200 hover:text-white">
+        Back to console
+      </Link>
+    </div>
+  );
+}
+
+// Superadmin brand: the Magnivision mark and wordmark, with the context under it.
+function MagnetBrand({ tag, collapsed }: { tag: string; collapsed?: boolean }) {
+  return (
+    <span className="flex min-w-0 items-center gap-3">
+      <MagnivisionMark size={40} className="shrink-0" />
+      {!collapsed && (
+        <span className="flex min-w-0 flex-col">
+          <MagnivisionWordmark className="text-[19px] leading-tight" />
+          <span className="truncate text-xs font-bold text-muted">{tag}</span>
+        </span>
+      )}
+    </span>
+  );
+}
+
 function LiveStatusPill() {
   const { cameras, paused } = useStatus();
   const clock = useClock();
@@ -214,7 +297,10 @@ export function CommandCenterShell({
   }
 
   const currentRole = (me?.role as Role) || "USER";
-  const sections = visibleNav(NAV_SECTIONS, currentRole);
+  // Superadmin is Magnet staff: the console (all client sites) and a site switcher at the bottom of the sidebar.
+  const superadmin = currentRole === "SUPERADMIN";
+  const inConsole = superadmin && isConsolePath(path);
+  const sections = visibleNav(inConsole ? CONSOLE_SECTIONS : NAV_SECTIONS, currentRole);
   const siteName = site?.siteName || "This site";
 
   return (
@@ -236,9 +322,15 @@ export function CommandCenterShell({
       >
         {/* Brand */}
         <div className={`flex shrink-0 items-center gap-3 pt-4 pb-3 ${collapsed ? "justify-center px-3" : "pr-3 pl-5"}`}>
-          <Link href="/" className="flex min-w-0 flex-1 items-center gap-3" title="Home" onClick={() => setMobileOpen(false)}>
-            <SiteLogo size={40} className="rounded-[12px]" />
-            {!collapsed && <SiteName className="text-[17px] leading-tight" />}
+          <Link href={inConsole ? "/console" : "/"} className="flex min-w-0 flex-1 items-center gap-3" title="Home" onClick={() => setMobileOpen(false)}>
+            {superadmin ? (
+              <MagnetBrand tag={inConsole ? "Console · Magnet" : "Magnet support"} collapsed={collapsed} />
+            ) : (
+              <>
+                <SiteLogo size={40} className="rounded-[12px]" />
+                {!collapsed && <SiteName className="text-[17px] leading-tight" />}
+              </>
+            )}
           </Link>
           <button
             type="button"
@@ -267,7 +359,7 @@ export function CommandCenterShell({
               {sec.title && !collapsed && <div className="px-3.5 pt-2 pb-1 text-xs font-bold text-muted">{sec.title}</div>}
               {sec.title && collapsed && <div className="mx-auto my-2 h-px w-8 bg-line" />}
               {sec.items.map((item) => {
-                const { href, label, sub, Icon, external } = item;
+                const { href, label, sub, Icon, external, soon } = item;
                 const active = isNavActive(item, path);
                 const badge = href === "/events" && criticalToday > 0 ? criticalToday : null;
                 const className = `group relative flex min-h-10 items-center gap-3 rounded-[12px] text-[15px] lg:min-h-9 lg:text-[14.5px] whitespace-nowrap transition-colors ${
@@ -294,6 +386,15 @@ export function CommandCenterShell({
                   </>
                 );
                 const title = collapsed ? `${label}${sub ? ` · ${sub}` : ""}` : sub;
+                if (soon) {
+                  return (
+                    <span key={href} aria-disabled="true" title={collapsed ? `${label} · coming soon` : "Coming soon"} className={`${className} cursor-not-allowed opacity-60 hover:bg-transparent`}>
+                      <Icon aria-hidden className="size-5 shrink-0" strokeWidth={1.8} />
+                      {!collapsed && <span className="min-w-0 flex-1 truncate">{label}</span>}
+                      {!collapsed && <span className="ml-auto rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-800">Soon</span>}
+                    </span>
+                  );
+                }
                 if (external) {
                   return (
                     <a key={href} href={href} target="_blank" rel="noopener noreferrer" title={title} className={className}>
@@ -318,59 +419,57 @@ export function CommandCenterShell({
           ))}
         </nav>
 
-        {/* Site switcher: one site today; switching between sites is on the roadmap. */}
-        <div className={`shrink-0 p-3 pt-2 ${collapsed ? "flex flex-col items-center gap-2" : ""}`}>
-          {collapsed ? (
-            <>
-              <span
-                title={`${siteName} · switching sites is coming soon`}
-                className="grid size-11 place-items-center rounded-xl bg-violet-100 text-[13px] font-black text-accent"
-              >
-                {initials(siteName)}
-              </span>
-              <button
-                type="button"
-                onClick={() => setCollapsed(false)}
-                className="hidden size-9 place-items-center rounded-lg text-muted hover:bg-white/80 lg:grid"
-                aria-label="Expand sidebar"
-                title="Expand sidebar"
-              >
-                <ChevronsRight className="size-4" />
-              </button>
-            </>
-          ) : (
+        {/* Superadmin: the site switcher pinned to the bottom (Console or a client site). */}
+        {superadmin && <SiteSwitcher inConsole={inConsole} collapsed={collapsed} onNavigate={() => setMobileOpen(false)} />}
+
+        {/* Collapsed: the expand button sits at the bottom. */}
+        {collapsed && (
+          <div className="flex shrink-0 justify-center p-3 pt-2">
             <button
               type="button"
-              disabled
-              title="Switching sites is coming soon"
-              className="flex w-full cursor-not-allowed items-center gap-3 rounded-2xl border border-ink/[0.06] bg-white/60 p-2.5 text-left"
+              onClick={() => setCollapsed(false)}
+              className="hidden size-9 place-items-center rounded-lg text-muted hover:bg-white/80 lg:grid"
+              aria-label="Expand sidebar"
+              title="Expand sidebar"
             >
-              <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-violet-100 text-[13px] font-black text-accent">
-                {initials(siteName)}
-              </span>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-extrabold text-ink">{siteName}</span>
-                <span className="text-xs text-muted">Switch site · soon</span>
-              </span>
-              <ArrowLeftRight aria-hidden className="size-4 shrink-0 text-muted" />
+              <ChevronsRight className="size-4" />
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </aside>
 
       {/* ── Main column ── */}
-      <div className="flex min-w-0 flex-1 flex-col px-4 pt-4 pb-8 sm:px-6 lg:px-1 lg:pt-1">
+      <div className={`flex min-w-0 flex-1 flex-col px-4 pt-4 sm:px-6 lg:px-1 lg:pt-1 lg:pb-8 ${inConsole ? "pb-8" : "pb-28"}`}>
         <header className="mb-5 flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setMobileOpen(true)}
-            className={`${GLASS} grid size-11 shrink-0 place-items-center rounded-[14px] text-ink lg:hidden`}
-            aria-label="Open menu"
-          >
-            <Menu className="size-5" />
-          </button>
+          {/* On phones the bottom bar holds the four monitoring menus; the drawer is for Manage (MANAGER+). */}
+          {(sections.length > 2 || inConsole) && (
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              className={`${GLASS} grid size-11 shrink-0 place-items-center rounded-[14px] text-ink lg:hidden`}
+              aria-label="Open menu"
+            >
+              <Menu className="size-5" />
+            </button>
+          )}
           <div className="flex min-w-0 flex-1 justify-start">
-            <LiveStatusPill />
+            {inConsole ? (
+              <>
+                <Link href="/console" className="flex min-w-0 sm:hidden">
+                  <MagnetBrand tag="Console · Magnet" />
+                </Link>
+                <span className="hidden min-w-0 sm:contents">
+                  <ConsoleStatusPill />
+                </span>
+              </>
+            ) : (
+              <>
+                <MobileBrand siteName={siteName} />
+                <span className="hidden min-w-0 sm:contents">
+                  <LiveStatusPill />
+                </span>
+              </>
+            )}
           </div>
           {/* Global search is on the roadmap: shown, but not usable yet. */}
           <div
@@ -382,6 +481,7 @@ export function CommandCenterShell({
             <span className="flex-1 truncate">Search cameras, events, people</span>
             <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-800">Soon</span>
           </div>
+          {!inConsole && (
           <Link
             href="/events"
             aria-label={criticalToday ? `Events, ${criticalToday} critical today` : "Events"}
@@ -392,15 +492,52 @@ export function CommandCenterShell({
               <span className="absolute top-2.5 right-[11px] size-2 rounded-full bg-crit shadow-[0_0_0_2px_#fff]" />
             )}
           </Link>
+          )}
           <UserMenu name={me?.name} role={me?.role} onLogout={handleLogout} loggingOut={logoutMutation.isPending} />
         </header>
 
         <main className="w-full min-w-0 flex-1">
+          {superadmin && !inConsole && <SupportBanner />}
           <DiskBanner />
           <BackendBanner />
           {children}
         </main>
       </div>
+
+      {!inConsole && <MobileTabBar path={path ?? "/"} criticalToday={criticalToday} />}
     </div>
+  );
+}
+
+// Phones: Overview, Cameras, Events and Reports as a bottom tab bar (every role sees these four).
+function MobileTabBar({ path, criticalToday }: { path: string; criticalToday: number }) {
+  const items = NAV_SECTIONS.slice(0, 2).flatMap((s) => s.items);
+  return (
+    <nav
+      aria-label="Main"
+      className={`${GLASS} fixed inset-x-3 bottom-3 z-30 flex rounded-[22px] px-1.5 pt-1 pb-1.5 lg:hidden`}
+    >
+      {items.map(({ href, label, Icon }) => {
+        const on = isNavActive({ href, match: items.find((i) => i.href === href)?.match }, path);
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-current={on ? "page" : undefined}
+            className={`relative flex min-h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[11.5px] ${
+              on ? "font-extrabold text-accent" : "font-bold text-muted"
+            }`}
+          >
+            <Icon aria-hidden className="size-[22px]" strokeWidth={on ? 2 : 1.8} />
+            {label}
+            {href === "/events" && criticalToday > 0 && (
+              <span className="absolute top-1 left-[calc(50%+6px)] grid h-[18px] min-w-[18px] place-items-center rounded-full bg-crit px-1 text-[10.5px] font-extrabold text-white">
+                {criticalToday}
+              </span>
+            )}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }

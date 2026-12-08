@@ -13,6 +13,7 @@ import { BTN_PRIMARY, PageHeader, Segmented } from "@/components/ui";
 import { ApiError } from "@/api/http";
 import { useQueryClient } from "@tanstack/react-query";
 import { cameraConfigState, cameraUseCases, configErrors, firstConfigError, maxActiveVersion } from "@/lib/camera-usecases";
+import { SetupTabs } from "@/components/client";
 
 export function CamerasListPage() {
   const { me } = useMe();
@@ -101,6 +102,7 @@ export function CamerasListPage() {
 
   return (
     <RequireRole min="MANAGER">
+      <SetupTabs />
       <PageHeader
         title="Cameras"
         subtitle={

@@ -21,7 +21,7 @@ import {
   Tiles,
   SeverityBadge,
 } from "@/components/ui";
-import { HourlyBars, AreaTabs } from "@/components/client";
+import { HourlyBars, ReportsTabs } from "@/components/client";
 import { CsvLink } from "@/components/CsvLink";
 import { EvidenceButton } from "@/components/EvidenceButton";
 import { LivePausedBadge } from "@/components/LivePausedBadge";
@@ -192,11 +192,11 @@ export function CashierPage({ date: picked }: { date?: string }) {
 
   return (
     <>
+      <ReportsTabs />
       <PageHeader title="Counters" subtitle="Staff presence and queues at the ticket counters." date={date}>
         <CsvLink path="/api/v1/exports/events.csv" params={{ ...day, types: TYPES }} />
       </PageHeader>
 
-      <AreaTabs />
 
       {isToday && cashierCameras.length > 0 && (
         <AreaSection title="Now">

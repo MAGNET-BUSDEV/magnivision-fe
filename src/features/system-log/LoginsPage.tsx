@@ -1,6 +1,6 @@
 "use client";
 
-import { SystemLogTabs } from "@/components/client";
+import { SystemLogTabs, SettingsTabs } from "@/components/client";
 import { useState, useMemo } from "react";
 import { Search, RefreshCw } from "lucide-react";
 import { useSystemLogLogins } from "@/api/generated/system-log/system-log";
@@ -81,6 +81,7 @@ export function LoginsPage({ date: picked }: { date?: string } = {}) {
 
   return (
     <RequireRole min="MANAGER">
+      <SettingsTabs />
       <PageHeader
         title="System log"
         subtitle="Change history, sign-ins and engine reports."

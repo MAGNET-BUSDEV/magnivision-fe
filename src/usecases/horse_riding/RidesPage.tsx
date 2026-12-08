@@ -6,7 +6,7 @@ import { useReportsEventStats } from "@/api/generated/reports/reports";
 import { useEventsList } from "@/api/generated/events/events";
 import { Badge, Card, Mono, PageHeader, Table, Tile, Tiles } from "@/components/ui";
 import { AreaNow, AreaSection } from "@/components/area";
-import { HourlyBars, AreaTabs } from "@/components/client";
+import { HourlyBars, ReportsTabs } from "@/components/client";
 import { CsvLink } from "@/components/CsvLink";
 import { EvidenceButton } from "@/components/EvidenceButton";
 import { fmtLocalTime, localDayRange, localDaysRange, siteZoneLabel } from "@/lib/time";
@@ -37,11 +37,11 @@ export function RidesPage({ date: picked }: { date?: string }) {
 
   return (
     <>
+      <ReportsTabs />
       <PageHeader title="Rides" subtitle="Departures and returns counted at the ride station." date={date}>
         <CsvLink path="/api/v1/exports/events.csv" params={{ ...day, types: TYPE }} />
       </PageHeader>
 
-      <AreaTabs />
 
       {error && (
         <div role="alert" className="mb-4 rounded-2xl border border-crit/25 bg-crit-bg px-4 py-2.5 text-xs font-bold text-crit-ink">

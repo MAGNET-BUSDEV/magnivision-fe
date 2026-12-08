@@ -6,7 +6,7 @@ import { useEventsList } from "@/api/generated/events/events";
 import { useReportsEventStats } from "@/api/generated/reports/reports";
 import { useUsecasesList } from "@/api/generated/usecases/usecases";
 import { Card, PageHeader, SeverityBadge, Table, Tile, Tiles } from "@/components/ui";
-import { AreaTabs, HourlyBars } from "@/components/client";
+import { HourlyBars, ReportsTabs } from "@/components/client";
 import { CsvLink } from "@/components/CsvLink";
 import { EvidenceButton } from "@/components/EvidenceButton";
 import { fillBuckets } from "@/lib/buckets";
@@ -44,10 +44,10 @@ export function GenericReportPage({ useCaseId, date: picked }: { useCaseId: stri
 
   return (
     <>
+      <ReportsTabs />
       <PageHeader title={uc?.label ?? label(useCaseId)} subtitle={uc?.description} date={date}>
         <CsvLink path="/api/v1/exports/events.csv" params={{ ...day, useCase: useCaseId }} />
       </PageHeader>
-      <AreaTabs />
 
       <Tiles>
         {shown.length === 0 ? (

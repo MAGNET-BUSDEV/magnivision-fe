@@ -13,7 +13,7 @@ import {
   type ExportJobDto,
 } from "@/api/generated/magniVisionAPI.schemas";
 import { ApiError } from "@/api/http";
-import { AnalyticsTabs } from "@/components/client";
+import { ReportsTabs } from "@/components/client";
 import { CsvLink } from "@/components/CsvLink";
 import { Badge, Card, Note, PageHeader, Table, type Tone } from "@/components/ui";
 import { addDays, fmtLocalTime, localDate, localDayRange, siteZoneLabel, todayLocal } from "@/lib/time";
@@ -303,8 +303,8 @@ function CsvSection() {
 export function ExportsPage() {
   return (
     <>
-      <PageHeader title="Analytics" subtitle="PDF reports and CSV downloads for a date range." />
-      <AnalyticsTabs />
+      <ReportsTabs />
+      <PageHeader title="Export history" subtitle="PDF reports and CSV downloads for a date range, and the files made before." />
       <div className="space-y-6">
         <PdfForm />
         <JobsList />

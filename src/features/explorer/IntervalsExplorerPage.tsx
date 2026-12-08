@@ -2,13 +2,47 @@
 
 import { useState, useMemo } from "react";
 import { useIntervalsList } from "@/api/generated/intervals/intervals";
+import { useReportsIntervalStats } from "@/api/generated/reports/reports";
 import { useUsecasesList } from "@/api/generated/usecases/usecases";
 import { useCamerasList } from "@/api/generated/cameras/cameras";
 import { PageHeader, Card, Table } from "@/components/ui";
-import { AnalyticsTabs } from "@/components/client";
+import { ReportsTabs } from "@/components/client";
 import { CsvLink } from "@/components/CsvLink";
 import { fmtLocalTime, localDayRange, siteZoneLabel } from "@/lib/time";
 import { useToday } from "@/lib/useToday";
+
+const kindLabel = (kind: string) => {
+  const t = kind.replace(/_/g, " ");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+const mins = (sec: number) => (sec >= 3600 ? `${(sec / 3600).toFixed(1)} h` : `${Math.round(sec / 60)} min`);
+
+// One summary tile per interval kind for the day (GET /reports/intervals/stats): total time, count and average.
+function KindTile({ kind, useCase, from, to, on, onPick }: { kind: string; useCase: string; from: string; to: string; on: boolean; onPick: () => void }) {
+  const q = useReportsIntervalStats({ from, to, kind, useCase, bucket: "day" });
+  const rows = q.data?.rows ?? [];
+  const total = rows.reduce((a, r) => a + r.totalSec, 0);
+  const count = rows.reduce((a, r) => a + r.count, 0);
+  const avgs = rows.filter((r) => r.avgSec != null);
+  const avg = avgs.length ? avgs.reduce((a, r) => a + (r.avgSec ?? 0) * r.count, 0) / Math.max(1, avgs.reduce((a, r) => a + r.count, 0)) : null;
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onPick}
+      className={`flex min-w-0 cursor-pointer flex-col gap-1 rounded-[20px] border px-[18px] py-4 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_12px_32px_rgba(27,26,46,0.06)] transition-colors ${
+        on ? "border-accent bg-white" : "border-white/80 bg-white/[0.66] hover:bg-white"
+      }`}
+    >
+      <span className="truncate text-[13px] font-bold text-muted">{kindLabel(kind)}</span>
+      <span className="text-[26px] font-extrabold tracking-[-0.02em] text-ink tabular-nums">{q.isLoading ? "…" : mins(total)}</span>
+      <span className="truncate text-[12.5px] text-muted">
+        {count} interval{count === 1 ? "" : "s"}
+        {avg != null ? ` · ${mins(avg)} average` : ""}
+      </span>
+    </button>
+  );
+}
 
 export function IntervalsExplorerPage({ date: picked }: { date?: string } = {}) {
   const today = useToday();
@@ -21,14 +55,14 @@ export function IntervalsExplorerPage({ date: picked }: { date?: string } = {}) 
   // Extract all available interval kinds from all use cases plus system
   const availableKinds = useMemo(() => {
     const list: Array<{ kind: string; label: string; useCase: string }> = [
-      { kind: "camera_offline", label: "Camera downtime (camera_offline)", useCase: "system" },
+      { kind: "camera_offline", label: "Camera offline (system)", useCase: "system" },
     ];
     for (const uc of usecasesQuery.data ?? []) {
       for (const inv of uc.intervals ?? []) {
         if (!list.some((item) => item.kind === inv.kind)) {
           list.push({
             kind: inv.kind,
-            label: `${inv.kind} (${uc.label})`,
+            label: `${kindLabel(inv.kind)} (${uc.label})`,
             useCase: uc.id,
           });
         }
@@ -77,9 +111,10 @@ export function IntervalsExplorerPage({ date: picked }: { date?: string } = {}) 
 
   return (
     <>
+      <ReportsTabs />
       <PageHeader
-        title="Analytics"
-        subtitle="Explore durations and trends across all cameras."
+        title="Durations"
+        subtitle="How long things last on each camera: empty desks, horses out, tables taken."
         date={pickedDate}
       >
         <CsvLink
@@ -94,7 +129,20 @@ export function IntervalsExplorerPage({ date: picked }: { date?: string } = {}) 
         />
       </PageHeader>
 
-      <AnalyticsTabs />
+
+      <div className="mb-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
+        {availableKinds.map((k) => (
+          <KindTile
+            key={k.kind}
+            kind={k.kind}
+            useCase={k.useCase}
+            from={day.from}
+            to={day.to}
+            on={k.kind === selectedKind}
+            onPick={() => setSelectedKind(k.kind)}
+          />
+        ))}
+      </div>
 
       {/* Control bar */}
       <div className="mb-5 grid rounded-3xl border border-white/80 bg-white/[0.66] p-[18px] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_12px_32px_rgba(27,26,46,0.06)] items-end grid-cols-1 gap-3 sm:grid-cols-2">

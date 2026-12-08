@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
@@ -274,26 +274,45 @@ const AREA_TABS = [
   { href: "/restaurant", label: "Food court", sub: "Occupancy and tables" },
   { href: "/rides", label: "Rides", sub: "Departures and returns" },
 ];
-const ANALYTICS_TABS = [
-  { href: "/intervals", label: "Interval", sub: "Durations per camera" },
+// Durations, metrics and the export history are tabs of Reports too (menu structure 7c: Analytics folded in).
+const REPORT_EXTRA_TABS = [
+  { href: "/intervals", label: "Durations", sub: "How long things last, per camera" },
   { href: "/metrics", label: "Metrics", sub: "Time series" },
-  { href: "/exports", label: "Exports", sub: "PDF and CSV reports" },
+  { href: "/exports", label: "Export history", sub: "PDF and CSV reports" },
 ];
 
 // Tabs between sibling pages that share one menu item. Each tab is its existing route; the chosen date is kept.
-type Tab = { href: string; label: string; sub: string; exact?: boolean; external?: boolean };
+type Tab = {
+  href: string;
+  label: string;
+  sub: string;
+  exact?: boolean;
+  external?: boolean;
+  /** Overrides the path match, for tabs that differ only by a query (e.g. ?view=map). */
+  isActive?: (path: string, sp: URLSearchParams) => boolean;
+  /** Small "S" marker: only superadmins see this tab. */
+  superadminOnly?: boolean;
+};
 
 function SectionTabs({ label, tabs }: { label: string; tabs: Tab[] }) {
   const path = usePathname();
   const sp = useSearchParams();
   const date = sp.get("date");
+  // On narrow screens the row scrolls: bring the current tab into view.
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = navRef.current;
+    const el = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (el && nav && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = el.offsetLeft - (nav.clientWidth - el.offsetWidth) / 2;
+  }, [path]);
   return (
     <nav
+      ref={navRef}
       aria-label={label}
-      className="mb-5 flex max-w-full gap-1 self-start overflow-x-auto rounded-[14px] border border-white/80 bg-white/[0.58] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_12px_32px_rgba(27,26,46,0.06)] [scrollbar-width:none] w-fit"
+      className="relative mb-5 flex max-w-full gap-1 self-start overflow-x-auto rounded-[14px] border border-white/80 bg-white/[0.58] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_12px_32px_rgba(27,26,46,0.06)] [scrollbar-width:none] w-fit"
     >
       {tabs.map((t) => {
-        const active = path === t.href || (!t.exact && path.startsWith(`${t.href}/`));
+        const active = t.isActive ? t.isActive(path, new URLSearchParams(sp.toString())) : path === t.href || (!t.exact && path.startsWith(`${t.href}/`));
         if (t.external)
           return (
             <a
@@ -311,7 +330,7 @@ function SectionTabs({ label, tabs }: { label: string; tabs: Tab[] }) {
         return (
           <Link
             key={t.href}
-            href={date ? `${t.href}?date=${encodeURIComponent(date)}` : t.href}
+            href={date ? `${t.href}${t.href.includes("?") ? "&" : "?"}date=${encodeURIComponent(date)}` : t.href}
             aria-current={active ? "page" : undefined}
             title={t.sub}
             className={`inline-flex min-h-[38px] shrink-0 items-center rounded-[11px] px-3.5 text-sm whitespace-nowrap transition-colors ${
@@ -319,6 +338,14 @@ function SectionTabs({ label, tabs }: { label: string; tabs: Tab[] }) {
             }`}
           >
             {t.label}
+            {t.superadminOnly && (
+              <span
+                title="Superadmin only"
+                className={`ml-1.5 rounded-md px-1.5 text-[11px] font-extrabold ${active ? "bg-white/20 text-white" : "bg-violet-100 text-violet-800"}`}
+              >
+                S
+              </span>
+            )}
           </Link>
         );
       })}
@@ -326,23 +353,80 @@ function SectionTabs({ label, tabs }: { label: string; tabs: Tab[] }) {
   );
 }
 
-// Reports: the four area pages, plus the generic report of every other licensed use case (/reports/<useCase>).
-export function AreaTabs() {
+// Reports: the four area pages, the generic report of every other licensed use case (/reports/<useCase>),
+// then durations, metrics and the export history.
+export function ReportsTabs() {
   const usecases = useUsecasesList({ query: { staleTime: 5 * 60_000 } });
   const generic: Tab[] = (usecases.data ?? [])
     .filter((u) => u.licensed !== false && u.assignable !== false && !CUSTOM_REPORTS[u.id])
     .map((u) => ({ href: reportHref(u.id), label: u.label, sub: u.description ?? "Use case report" }));
   return (
     <Suspense fallback={null}>
-      <SectionTabs label="Areas" tabs={[...AREA_TABS, ...generic]} />
+      <SectionTabs label="Reports" tabs={[...AREA_TABS, ...generic, ...REPORT_EXTRA_TABS]} />
     </Suspense>
   );
 }
 
-export function AnalyticsTabs() {
+// Cameras: the live wall, the camera grid by area and the camera map (Areas with ?view=map).
+const isMap = (path: string, sp: URLSearchParams) => path === "/operational" && sp.get("view") === "map";
+const CAMERA_TABS: (Tab & { minRole?: Role })[] = [
+  { href: "/live", label: "Live", sub: "Live feeds", isActive: (p, sp) => p === "/live" && sp.get("debug") !== "1" },
+  { href: "/operational", label: "Areas", sub: "Cameras by area, with what their AI sees", isActive: (p, sp) => p === "/operational" && !isMap(p, sp) },
+  { href: "/operational?view=map", label: "Map", sub: "Where each camera sits", isActive: isMap },
+  {
+    href: "/live?debug=1",
+    label: "Debug",
+    sub: "The engine's annotated stream, per use case",
+    isActive: (p, sp) => p === "/live" && sp.get("debug") === "1",
+    superadminOnly: true,
+    minRole: "SUPERADMIN",
+  },
+];
+
+export function CamerasTabs() {
+  const { me } = useMe();
+  const role = (me?.role ?? "USER") as Role;
+  const tabs = CAMERA_TABS.filter((t) => !t.minRole || roleAtLeast(role, t.minRole));
   return (
     <Suspense fallback={null}>
-      <SectionTabs label="Analytics" tabs={ANALYTICS_TABS} />
+      <SectionTabs label="Cameras" tabs={tabs} />
+    </Suspense>
+  );
+}
+
+// AI setup (MANAGER+): the camera list, stream health, the use case catalog and AI models.
+const SETUP_TABS: Tab[] = [
+  { href: "/config/cameras", label: "Cameras", sub: "Every camera and its use cases" },
+  { href: "/config/camera-health", label: "Health & streams", sub: "Engine state, frames and restarts per camera" },
+  { href: "/config/usecases", label: "Use case catalog", sub: "What the site is licensed to run" },
+  { href: "/config/models", label: "AI models", sub: "Detection models" },
+];
+
+export function SetupTabs() {
+  return (
+    <Suspense fallback={null}>
+      <SectionTabs label="AI setup" tabs={SETUP_TABS} />
+    </Suspense>
+  );
+}
+
+// Settings (MANAGER+): people, integrations (webhooks, token API, docs), logs and the site.
+const SETTINGS_TABS: Tab[] = [
+  { href: "/config/users", label: "People & roles", sub: "Accounts and roles" },
+  {
+    href: "/config/webhooks",
+    label: "Integrations",
+    sub: "Webhooks, API tokens and API docs",
+    isActive: (p) => p.startsWith("/config/webhooks") || p.startsWith("/config/api-tokens"),
+  },
+  { href: "/system-log/audit", label: "Logs", sub: "Audit, sign-in history, system events", isActive: (p) => p.startsWith("/system-log") },
+  { href: "/config/site", label: "Site", sub: "Branding, time zone and retention" },
+];
+
+export function SettingsTabs() {
+  return (
+    <Suspense fallback={null}>
+      <SectionTabs label="Settings" tabs={SETTINGS_TABS} />
     </Suspense>
   );
 }
@@ -364,7 +448,7 @@ export function SystemLogTabs() {
 // Integrations: webhooks (MANAGER+), API tokens and the Swagger docs (SUPERADMIN), one sidebar item.
 const INTEGRATION_TABS: (Tab & { minRole: Role })[] = [
   { href: "/config/webhooks", label: "Webhooks", sub: "Send events to other systems", minRole: "MANAGER" },
-  { href: "/config/api-tokens", label: "Token API", sub: "Access keys for other systems", minRole: "SUPERADMIN" },
+  { href: "/config/api-tokens", label: "Token API", sub: "Access keys for other systems", minRole: "SUPERADMIN", superadminOnly: true },
   { href: "/api/docs", label: "API docs", sub: "Swagger", minRole: "SUPERADMIN", external: true },
 ];
 

@@ -26,7 +26,7 @@ import { ApiError } from "@/api/http";
 import { RequireRole } from "@/auth/RequireRole";
 import { BTN_PRIMARY, BTN_SECONDARY, Badge, GLASS_SURFACE, PageHeader, Segmented, SeverityBadge } from "@/components/ui";
 import { Modal } from "@/components/Modal";
-import { IntegrationTabs } from "@/components/client";
+import { IntegrationTabs, SettingsTabs } from "@/components/client";
 import { fmtLocalTime, localDate } from "@/lib/time";
 
 const INPUT =
@@ -557,6 +557,7 @@ export function WebhooksPage() {
 
   return (
     <RequireRole min="MANAGER">
+      <SettingsTabs />
       <PageHeader title="Webhooks" subtitle="Send events to other systems the moment they happen, signed with a shared secret.">
         <a href={INTEGRATION_DOCS} target="_blank" rel="noopener noreferrer" className={BTN_SECONDARY}>
           <BookOpen aria-hidden className="size-[18px]" /> Integration API

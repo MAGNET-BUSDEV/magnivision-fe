@@ -29,6 +29,7 @@ import { RequireRole } from "@/auth/RequireRole";
 import { PageHeader, Card, Table, Badge, Mono } from "@/components/ui";
 import { ApiError } from "@/api/http";
 import { useQueryClient } from "@tanstack/react-query";
+import { SetupTabs } from "@/components/client";
 
 const ONE_GIB = 1024 * 1024 * 1024; // 1 GiB
 
@@ -201,6 +202,7 @@ export function ModelsPage() {
 
   return (
     <RequireRole min="MANAGER">
+      <SetupTabs />
       <PageHeader
         title="AI models"
         subtitle="Detection models available to cameras, with their validation and conversion status."

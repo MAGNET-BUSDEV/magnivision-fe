@@ -256,7 +256,7 @@ export function CameraDetailPage({ id }: { id: string }) {
   if (!camera) {
     return (
       <>
-        <PageHeader crumbs={[{ label: "Areas", href: "/operational" }, { label: id }]} title="Camera not found" />
+        <PageHeader crumbs={[{ label: "Cameras", href: "/operational" }, { label: id }]} title="Camera not found" />
         <p className="text-sm text-muted">
           There is no camera <span className="font-mono">{id}</span>.{" "}
           <Link href="/operational" className="font-extrabold text-accent hover:underline">
@@ -275,7 +275,7 @@ export function CameraDetailPage({ id }: { id: string }) {
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "Areas", href: "/operational" }, { label: camera.name }]}
+        crumbs={[{ label: "Cameras", href: "/operational" }, { label: camera.name }]}
         title={camera.name}
         subtitle={`${camera.area ?? "No area"} · ${camera.id}${camera.enabled ? "" : " · inactive"}`}
       >

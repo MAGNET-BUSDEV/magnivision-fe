@@ -33,12 +33,15 @@ export function EvidenceButton({
   title,
   eventId,
   evidence,
+  variant = "thumb",
 }: {
   snapshotUrl: string | null;
   clipUrl: string | null;
   title: string;
   eventId?: string;
   evidence?: EventEvidenceDto | null;
+  /** thumb: small snapshot; feed: wide snapshot with a REC tag when there is a clip; clip: a "View clip" button. */
+  variant?: "thumb" | "feed" | "clip";
 }) {
   const { me } = useMe();
   const queryClient = useQueryClient();
@@ -70,14 +73,47 @@ export function EvidenceButton({
   const [clipFailed, setClipFailed] = useState(false);
   if (!snapshotUrl && !clipUrl) return <span className="text-muted">—</span>;
 
+  const openDialog = () => {
+    setOpen(true);
+    dialog.current?.showModal();
+  };
+
   return (
     <>
+      {variant === "clip" ? (
+        <button
+          type="button"
+          onClick={openDialog}
+          aria-label={`View clip ${title}`}
+          className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-ink/10 bg-white/75 px-3.5 text-[13.5px] font-extrabold whitespace-nowrap text-ink hover:bg-white"
+        >
+          <Film aria-hidden className="size-4" />
+          {clipUrl ? "View clip" : "View photo"}
+        </button>
+      ) : variant === "feed" ? (
+        <button
+          type="button"
+          onClick={openDialog}
+          aria-label={`View event evidence ${title}`}
+          className="relative block h-[58px] w-[104px] shrink-0 cursor-pointer overflow-hidden rounded-xl bg-[linear-gradient(160deg,#3a3550,#1b1a2e)] hover:ring-2 hover:ring-accent/50"
+        >
+          {snapshotUrl && !snapshotFailed ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a session-protected JPEG from the API, nothing to optimize
+            <img src={snapshotUrl} alt="" loading="lazy" onError={() => setSnapshotFailed(true)} className="size-full object-cover" />
+          ) : (
+            <Film aria-hidden className="m-auto size-5 text-white/60" />
+          )}
+          {clipUrl && (
+            <span className="absolute bottom-1 left-1 inline-flex items-center gap-1 rounded-full bg-ink/70 px-1.5 text-[10px] leading-4 font-extrabold text-white">
+              <span aria-hidden className="size-1.5 rounded-full bg-[#F04438]" />
+              REC
+            </span>
+          )}
+        </button>
+      ) : (
       <button
         type="button"
-        onClick={() => {
-          setOpen(true);
-          dialog.current?.showModal();
-        }}
+        onClick={openDialog}
         aria-label={`View event evidence ${title}`}
         className="group relative block h-10 w-16 cursor-pointer overflow-hidden rounded-lg border border-line bg-surface-2 hover:ring-2 hover:ring-lime"
       >
@@ -102,6 +138,7 @@ export function EvidenceButton({
           </span>
         )}
       </button>
+      )}
       <dialog
         ref={dialog}
         onClose={() => {

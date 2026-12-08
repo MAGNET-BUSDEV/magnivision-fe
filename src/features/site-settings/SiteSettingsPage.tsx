@@ -13,6 +13,7 @@ import { RequireRole } from "@/auth/RequireRole";
 import { roleAtLeast } from "@/auth/roles";
 import { Badge, Card, Note, PageHeader } from "@/components/ui";
 import { setSiteTimeZone } from "@/lib/time";
+import { SettingsTabs } from "@/components/client";
 
 const INPUT =
   "mt-1.5 w-full min-h-11 rounded-xl border border-ink/10 bg-white px-3.5 py-2 text-sm font-semibold text-ink disabled:bg-surface-2 disabled:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20";
@@ -250,6 +251,7 @@ export function SiteSettingsPage() {
 
   return (
     <RequireRole min="MANAGER">
+      <SettingsTabs />
       <PageHeader title="Site settings" subtitle="Branding, time zone, camera limits and data retention for the whole site." />
       {!settings ? (
         <Card>

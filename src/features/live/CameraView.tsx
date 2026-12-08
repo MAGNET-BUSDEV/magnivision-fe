@@ -17,6 +17,8 @@ import { cameraUseCases, configErrors, firstConfigError, ucConfigState, readUseC
 import { getUseCaseUi } from '@/usecases/registry';
 
 export interface CameraViewProps {
+  /** Open in the debug stream (SUPERADMIN, from the Cameras › Debug tab). */
+  initialDebug?: boolean;
   camera: CameraViewDto;
   status: CameraStatus | null | undefined;
   onClose: () => void;
@@ -43,14 +45,14 @@ function ago(ms: number | null | undefined) {
 const CONFIG_LABEL = { saved: 'saved', applied: 'applied', waiting: 'waiting for engine', rejected: 'rejected', none: '—' } as const;
 
 // Focus mode: one camera large with its live state, engine state and today's events.
-export function CameraView({ camera, status, onClose, onPrev, onNext, usecaseLabel, position }: CameraViewProps) {
+export function CameraView({ camera, status, onClose, onPrev, onNext, usecaseLabel, position, initialDebug = false }: CameraViewProps) {
   const { me } = useMe();
   const isSuperAdmin = me?.role === 'SUPERADMIN';
   const isManagerOrAbove = me?.role === 'SUPERADMIN' || me?.role === 'MANAGER';
 
   // Clean video for everyone (contract v0.8: no detection boxes). SUPERADMIN can switch to the engine's annotated
   // debug stream of one use case, a developer view.
-  const [isDebug, setIsDebug] = useState(false);
+  const [isDebug, setIsDebug] = useState(initialDebug);
   const attached = cameraUseCases(camera);
   const enabledUcs = cameraUseCases(camera, true);
   const [debugUc, setDebugUc] = useState<string>(enabledUcs[0]?.useCase ?? attached[0]?.useCase ?? '');
@@ -85,7 +87,7 @@ export function CameraView({ camera, status, onClose, onPrev, onNext, usecaseLab
   return (
     <>
       <PageHeader
-        crumbs={[{ label: 'Live cameras', href: '/live' }, { label: camera.name }]}
+        crumbs={[{ label: 'Cameras', href: '/live' }, { label: camera.name }]}
         title={camera.name}
         subtitle={`${camera.area ?? 'Main area'}, ${usecaseLabel || 'no use case'}.${position ? ` Camera ${position.index} of ${position.total}.` : ''}`}
       >

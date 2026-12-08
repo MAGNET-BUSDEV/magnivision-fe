@@ -20,7 +20,7 @@ import {
 } from "@/api/generated/api-tokens/api-tokens";
 import { RequireRole } from "@/auth/RequireRole";
 import { PageHeader, Card, Table, Mono } from "@/components/ui";
-import { IntegrationTabs } from "@/components/client";
+import { IntegrationTabs, SettingsTabs } from "@/components/client";
 import { ApiError } from "@/api/http";
 import { fmtLocalTime, siteZoneLabel } from "@/lib/time";
 import { useQueryClient } from "@tanstack/react-query";
@@ -103,6 +103,7 @@ export function ApiTokensPage() {
 
   return (
     <RequireRole min="SUPERADMIN">
+      <SettingsTabs />
       <PageHeader
         title="Token API"
         subtitle="Access keys for other systems like POS, lobby screens and BI. A token acts with the role you pick."

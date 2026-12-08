@@ -357,7 +357,7 @@ export function MapEditorPage() {
     <RequireRole min="MANAGER">
       <PageHeader
         crumbs={[
-          { label: "Areas", href: "/operational" },
+          { label: "Cameras", href: "/operational" },
           { label: "Map", href: "/operational?view=map" },
           { label: "Edit map" },
         ]}

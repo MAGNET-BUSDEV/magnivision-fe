@@ -1,6 +1,6 @@
 "use client";
 
-import { SystemLogTabs } from "@/components/client";
+import { SystemLogTabs, SettingsTabs } from "@/components/client";
 import { useState, useMemo } from "react";
 import {
   Server,
@@ -89,6 +89,7 @@ export function SystemEventsPage() {
 
   return (
     <RequireRole min="MANAGER">
+      <SettingsTabs />
       <PageHeader
         title="System log"
         subtitle="Change history, sign-ins and engine reports."

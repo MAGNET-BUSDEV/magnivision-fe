@@ -1,19 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, Camera, LayoutGrid, Map as MapIcon, Plus, Search } from "lucide-react";
+import { Camera, LayoutGrid, Map as MapIcon, Plus, Search } from "lucide-react";
 import { useCamerasList } from "@/api/generated/cameras/cameras";
 import { useUsecasesList } from "@/api/generated/usecases/usecases";
 import type { CameraViewDto, UseCaseDto } from "@/api/generated/magniVisionAPI.schemas";
 import type { CameraStatus } from "@/contract/web";
 import { useStatus } from "@/live";
-import { Badge, BTN_PRIMARY, GLASS_SURFACE, InfoNote, PageHeader, Segmented } from "@/components/ui";
+import { Badge, BTN_PRIMARY, GLASS_SURFACE, PageHeader, Segmented } from "@/components/ui";
+import { useSiteSettingsGet } from "@/api/generated/site-settings/site-settings";
+import { useCaseLimit } from "@/lib/limits";
 import { useMe } from "@/auth/AuthProvider";
 import { roleAtLeast } from "@/auth/roles";
 import { AreasMap } from "@/features/map/AreasMap";
 import { cameraUseCases, firstConfigError, readUseCaseLive } from "@/lib/camera-usecases";
 import { getUseCaseUi } from "@/usecases/registry";
+import { CamerasTabs } from "@/components/client";
 
 type Health = "online" | "paused" | "offline";
 const healthOf = (s: CameraStatus | null | undefined): Health => (!s ? "offline" : s.state?.toUpperCase() === "RUNNING" ? "online" : "paused");
@@ -24,7 +27,7 @@ const HEALTH: Record<Health, { label: string; tone: "good" | "warn" | "off" }> =
 };
 
 // The engine's latest still for a camera card, refreshed every few seconds (GET /cameras/:id/frame).
-function Thumbnail({ camera, online }: { camera: CameraViewDto; online: boolean }) {
+function Thumbnail({ camera, online, children }: { camera: CameraViewDto; online: boolean; children?: ReactNode }) {
   const [tick, setTick] = useState(0);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -50,22 +53,40 @@ function Thumbnail({ camera, online }: { camera: CameraViewDto; online: boolean 
           <Camera aria-hidden className="size-7 text-white/30" />
         </span>
       )}
+      {children}
     </div>
   );
 }
 
-function CameraCard({ camera, status, catalog }: { camera: CameraViewDto; status: CameraStatus | null | undefined; catalog: Map<string, UseCaseDto> }) {
+function CameraCard({
+  camera,
+  status,
+  catalog,
+  limit,
+}: {
+  camera: CameraViewDto;
+  status: CameraStatus | null | undefined;
+  catalog: Map<string, UseCaseDto>;
+  limit: number;
+}) {
   const health = healthOf(status);
   const ucs = cameraUseCases(camera);
   const rejected = firstConfigError(status);
+  // The frame around the thumbnail carries the state: red for a rejected config, amber while reconnecting.
+  const frame = rejected ? "ring-2 ring-crit" : camera.enabled && health === "paused" ? "ring-2 ring-[#F79009]" : "";
   return (
     <Link
       href={`/operational/${encodeURIComponent(camera.id)}`}
-      className={`${GLASS_SURFACE} group flex min-w-0 flex-col gap-3.5 rounded-3xl p-4 transition-transform hover:-translate-y-0.5 ${
-        rejected ? "shadow-[0_0_0_2px_#d92d20,0_12px_32px_rgba(27,26,46,0.06)]" : ""
-      }`}
+      className={`${GLASS_SURFACE} group flex min-w-0 flex-col gap-3.5 rounded-3xl p-4 transition-transform hover:-translate-y-0.5`}
     >
-      <Thumbnail camera={camera} online={health !== "offline"} />
+      <div className={`rounded-2xl ${frame}`}>
+        <Thumbnail camera={camera} online={health !== "offline"}>
+          <span className="absolute top-2.5 left-2.5 flex flex-wrap gap-1">
+            <Badge tone={camera.enabled ? HEALTH[health].tone : "off"}>{camera.enabled ? HEALTH[health].label : "Inactive"}</Badge>
+            {rejected && <Badge tone="crit">Config rejected</Badge>}
+          </span>
+        </Thumbnail>
+      </div>
       <div className="flex items-start justify-between gap-2">
         <span className="flex min-w-0 flex-col">
           <span className="truncate text-base font-extrabold text-ink">{camera.name}</span>
@@ -73,9 +94,8 @@ function CameraCard({ camera, status, catalog }: { camera: CameraViewDto; status
             {camera.area ?? "No area"} · <span className="font-mono">{camera.id}</span>
           </span>
         </span>
-        <span className="flex shrink-0 flex-col items-end gap-1">
-          <Badge tone={camera.enabled ? HEALTH[health].tone : "off"}>{camera.enabled ? HEALTH[health].label : "Inactive"}</Badge>
-          {rejected && <Badge tone="crit">Config rejected</Badge>}
+        <span className="shrink-0 pt-0.5 text-[13px] font-extrabold whitespace-nowrap text-accent">
+          {ucs.length} of {limit} use cases
         </span>
       </div>
       <div className="flex flex-col gap-2.5 border-t border-ink/[0.08] pt-3">
@@ -92,37 +112,15 @@ function CameraCard({ camera, status, catalog }: { camera: CameraViewDto; status
           })
         )}
       </div>
-      <span className="mt-auto inline-flex items-center gap-1 text-sm font-extrabold text-accent group-hover:underline">
-        Open camera <ArrowRight aria-hidden className="size-4" />
-      </span>
     </Link>
   );
 }
 
-function ViewSwitch({ view }: { view: "grid" | "map" }) {
-  const item = (v: "grid" | "map", label: string, Icon: typeof Camera) => (
-    <Link
-      href={v === "map" ? "/operational?view=map" : "/operational"}
-      aria-current={view === v ? "page" : undefined}
-      className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-[9px] px-3 text-[13px] whitespace-nowrap ${
-        view === v ? "bg-ink font-extrabold text-white" : "font-bold text-ink-2 hover:bg-white"
-      }`}
-    >
-      <Icon aria-hidden className="size-4" />
-      {label}
-    </Link>
-  );
-  return (
-    <nav aria-label="View" className="inline-flex gap-0.5 rounded-xl border border-ink/[0.06] bg-white/[0.65] p-1">
-      {item("grid", "Grid", LayoutGrid)}
-      {item("map", "Map", MapIcon)}
-    </nav>
-  );
-}
 
 // Areas (camera-centric): every camera with a summary of each use case it runs (contract v0.7+, spec §3.5 A), as a grid
 // or on the site map.
 export function OperationalPage({ view = "grid", cam }: { view?: "grid" | "map"; cam?: string }) {
+  const limit = useCaseLimit(useSiteSettingsGet().data?.maxUseCasesPerCamera);
   const { me } = useMe();
   const camerasQuery = useCamerasList();
   const usecasesQuery = useUsecasesList();
@@ -149,8 +147,9 @@ export function OperationalPage({ view = "grid", cam }: { view?: "grid" | "map";
 
   return (
     <>
+      <CamerasTabs />
       <PageHeader
-        title="Areas"
+        title={view === "map" ? "Camera map" : "Areas"}
         subtitle={
           camerasQuery.isLoading
             ? "Loading cameras…"
@@ -165,7 +164,6 @@ export function OperationalPage({ view = "grid", cam }: { view?: "grid" | "map";
       </PageHeader>
 
       <div className="mb-5 flex flex-wrap items-center gap-2">
-        <ViewSwitch view={view} />
         <Segmented
           label="Filter by area"
           value={area}
@@ -213,18 +211,14 @@ export function OperationalPage({ view = "grid", cam }: { view?: "grid" | "map";
         <AreasMap cameras={shown} status={liveStatus} catalog={usecasesQuery.data ?? []} initialCamera={cam} />
       ) : (
       <>
-      <div className="mb-5">
-        <InfoNote>Open a camera to see each use case in detail, switch use cases on or off, and edit their zones.</InfoNote>
-      </div>
-
       {shown.length === 0 ? (
         <div className={`${GLASS_SURFACE} rounded-3xl py-16 text-center text-sm font-semibold text-muted`}>
           {camerasQuery.isLoading ? "Loading cameras…" : "No cameras match the filters."}
         </div>
       ) : (
-        <section aria-label="Cameras" className="mb-5 grid grid-cols-1 gap-5 md:grid-cols-2 2xl:grid-cols-3">
+        <section aria-label="Cameras" className="mb-5 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
           {shown.map((c) => (
-            <CameraCard key={c.id} camera={c} status={liveStatus[c.id]} catalog={catalog} />
+            <CameraCard key={c.id} camera={c} status={liveStatus[c.id]} catalog={catalog} limit={limit} />
           ))}
         </section>
       )}

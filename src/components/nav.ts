@@ -8,6 +8,8 @@ export {
   type Role,
   type NavItem,
   type NavSection,
+  CONSOLE_SECTIONS,
+  isConsolePath,
 } from '@/auth/roles';
 
 export const NAV = NAV_SECTIONS.flatMap((s) => s.items);

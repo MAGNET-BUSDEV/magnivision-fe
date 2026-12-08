@@ -23,7 +23,7 @@ import { useReportsMetricSeries } from "@/api/generated/reports/reports";
 import { useUsecasesList } from "@/api/generated/usecases/usecases";
 import { useCamerasList } from "@/api/generated/cameras/cameras";
 import { PageHeader, Card, Table, Tile, Tiles, Mono } from "@/components/ui";
-import { AnalyticsTabs } from "@/components/client";
+import { ReportsTabs } from "@/components/client";
 import { CsvLink } from "@/components/CsvLink";
 import { fmtLocalTime, localDayRange } from "@/lib/time";
 import { useToday } from "@/lib/useToday";
@@ -119,9 +119,10 @@ export function MetricsExplorerPage() {
 
   return (
     <>
+      <ReportsTabs />
       <PageHeader
-        title="Analytics"
-        subtitle="Explore durations and trends across all cameras."
+        title="Metrics"
+        subtitle="Time series of every use case metric across all cameras."
         date={pickedDate}
       >
         <CsvLink
@@ -136,7 +137,6 @@ export function MetricsExplorerPage() {
         />
       </PageHeader>
 
-      <AnalyticsTabs />
 
       {/* Dynamic Pickers Toolbar */}
       <div className="mb-5 grid rounded-3xl border border-white/80 bg-white/[0.66] p-[18px] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_12px_32px_rgba(27,26,46,0.06)] items-end grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">

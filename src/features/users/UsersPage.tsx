@@ -17,11 +17,12 @@ import { useUsersList, useUsersCreate, useUsersUpdate } from "@/api/generated/us
 import { useMe } from "@/auth/AuthProvider";
 import { roleAtLeast, type Role } from "@/auth/roles";
 import { RequireRole } from "@/auth/RequireRole";
-import { PageHeader, Card, Table, Badge, Mono } from "@/components/ui";
+import { PageHeader, Card, Table, Badge, Mono, Segmented } from "@/components/ui";
 import { ApiError } from "@/api/http";
 import { fmtLocalTime, siteZoneLabel } from "@/lib/time";
 import { useQueryClient } from "@tanstack/react-query";
 import type { UserDto } from "@/api/generated/magniVisionAPI.schemas";
+import { SettingsTabs } from "@/components/client";
 
 export function UsersPage() {
   const queryClient = useQueryClient();
@@ -152,10 +153,17 @@ export function UsersPage() {
     });
   };
 
-  const users = usersQuery.data ?? [];
+  const allUsers = usersQuery.data ?? [];
+  // Role tabs and "Show inactive accounts", as in the mockup (filters only; nothing is stored).
+  const [roleTab, setRoleTab] = useState<"ALL" | Role>("ALL");
+  const [showInactive, setShowInactive] = useState(true);
+  const byStatus = allUsers.filter((u) => showInactive || u.active);
+  const users = byStatus.filter((u) => roleTab === "ALL" || u.role === roleTab);
+  const roleCount = (r: Role) => byStatus.filter((u) => u.role === r).length;
 
   return (
     <RequireRole min="MANAGER">
+      <SettingsTabs />
       <PageHeader
         title="People"
         subtitle="Control who can sign in and what they can change."
@@ -173,6 +181,24 @@ export function UsersPage() {
           Add person
         </button>
       </PageHeader>
+
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <Segmented
+          label="Role"
+          value={roleTab}
+          onChange={setRoleTab}
+          options={[
+            { value: "ALL", label: `All ${byStatus.length}` },
+            { value: "USER", label: `Operator ${roleCount("USER")}` },
+            { value: "MANAGER", label: `Manager ${roleCount("MANAGER")}` },
+            { value: "SUPERADMIN", label: `Superadmin ${roleCount("SUPERADMIN")}` },
+          ]}
+        />
+        <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-extrabold text-ink">
+          <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} className="size-[18px] accent-[#6E56CF]" />
+          Show inactive accounts
+        </label>
+      </div>
 
       <Card
         title={`People (${users.length})`}

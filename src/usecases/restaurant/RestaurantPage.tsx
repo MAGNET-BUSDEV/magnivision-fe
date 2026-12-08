@@ -21,7 +21,7 @@ import {
   Badge,
   Mono,
 } from "@/components/ui";
-import { OccupancyChart, AreaTabs } from "@/components/client";
+import { OccupancyChart, ReportsTabs } from "@/components/client";
 import { CsvLink } from "@/components/CsvLink";
 import { EvidenceButton } from "@/components/EvidenceButton";
 import { LivePausedBadge } from "@/components/LivePausedBadge";
@@ -170,11 +170,11 @@ export function RestaurantPage({ date: picked }: { date?: string }) {
 
   return (
     <>
+      <ReportsTabs />
       <PageHeader title="Food court" subtitle="Table occupancy and counter queues." date={date}>
         <CsvLink path="/api/v1/exports/events.csv" params={{ ...day, types: "capacity_alert" }} />
       </PageHeader>
 
-      <AreaTabs />
 
       <AreaSection title={isToday ? "Today" : `Date ${date}`}>
         <Tiles>

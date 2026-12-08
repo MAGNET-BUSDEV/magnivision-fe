@@ -12,12 +12,13 @@ import { LiveTile, liveHealth } from './LiveTile';
 import { BTN_SECONDARY, GLASS_SURFACE, InfoNote, PageHeader, Segmented } from '@/components/ui';
 import { CameraView } from './CameraView';
 import { enabledUseCaseIds, firstConfigError } from '@/lib/camera-usecases';
+import { CamerasTabs } from '@/components/client';
 
 // Grid density of the tile wall (view preference only, nothing is stored).
 const LAYOUTS = [
   { id: '2', label: '2×2', cls: 'grid-cols-1 sm:grid-cols-2' },
-  { id: '3', label: '3×3', cls: 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3' },
-  { id: '4', label: '4×4', cls: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' },
+  { id: '3', label: '3×3', cls: 'grid-cols-2 xl:grid-cols-3' },
+  { id: '4', label: '4×4', cls: 'grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' },
 ] as const;
 type LayoutId = (typeof LAYOUTS)[number]['id'];
 
@@ -27,6 +28,8 @@ export function LivePage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const activeCamId = searchParams.get('cam');
+  // Cameras › Debug (SUPERADMIN): pick a camera and it opens on the engine's annotated stream.
+  const debug = searchParams.get('debug') === '1';
 
   const camerasQuery = useCamerasList();
   const usecasesQuery = useUsecasesList();
@@ -64,7 +67,7 @@ export function LivePage() {
 
   const online = cameras.filter((c) => liveStatus[c.id]).length;
   const activeCamera = activeCamId ? cameras.find((c) => c.id === activeCamId) : null;
-  const open = (id: string) => router.push(`/live?cam=${encodeURIComponent(id)}`);
+  const open = (id: string) => router.push(`/live?cam=${encodeURIComponent(id)}${debug ? '&debug=1' : ''}`);
 
   const goFullscreen = () => {
     const el = wallRef.current;
@@ -83,13 +86,15 @@ export function LivePage() {
         position={{ index: i + 1, total: cameras.length }}
         onPrev={cameras.length > 1 ? () => step(-1) : undefined}
         onNext={cameras.length > 1 ? () => step(1) : undefined}
-        onClose={() => router.push('/live')}
+        onClose={() => router.push(debug ? '/live?debug=1' : '/live')}
+        initialDebug={debug}
       />
     );
   }
 
   return (
     <>
+      <CamerasTabs />
       <PageHeader
         title="Live cameras"
         subtitle={
@@ -137,7 +142,11 @@ export function LivePage() {
           </div>
         </div>
 
-        <InfoNote>Cameras with issues always come first with a coloured frame. Click a camera for focus mode.</InfoNote>
+        <InfoNote>
+          {debug
+            ? 'Debug view: pick a camera to open the engine’s annotated stream of one of its use cases.'
+            : 'Cameras with issues always come first with a coloured frame. Click a camera for focus mode.'}
+        </InfoNote>
 
         <section ref={wallRef} aria-label="Camera feeds" className="min-w-0">
           {sortedCameras.length > 0 ? (

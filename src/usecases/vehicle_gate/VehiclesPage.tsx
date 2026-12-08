@@ -6,7 +6,7 @@ import { Car, ArrowRightLeft, Clock, ShieldCheck } from "lucide-react";
 import { useReportsEventStats } from "@/api/generated/reports/reports";
 import { useEventsList } from "@/api/generated/events/events";
 import { Badge, Card, PageHeader, Segmented, Table, Tile, Tiles, Mono } from "@/components/ui";
-import { HourlyBars, AreaTabs } from "@/components/client";
+import { HourlyBars, ReportsTabs } from "@/components/client";
 import { CsvLink } from "@/components/CsvLink";
 import { EvidenceButton } from "@/components/EvidenceButton";
 import { AreaNow, AreaSection } from "@/components/area";
@@ -151,11 +151,11 @@ export function VehiclesPage({ date: picked }: { date?: string }) {
 
   return (
     <>
+      <ReportsTabs />
       <PageHeader title="Gate" subtitle="Vehicles in and out at the gate cameras." date={date}>
         <CsvLink path="/api/v1/exports/events.csv" params={{ ...day, types: TYPE }} />
       </PageHeader>
 
-      <AreaTabs />
 
       <AreaSection title={isToday ? "Today" : `Date ${date}`}>
       <Tiles>

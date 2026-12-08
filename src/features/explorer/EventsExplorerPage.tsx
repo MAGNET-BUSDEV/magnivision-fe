@@ -4,6 +4,7 @@ import { useState, useMemo, useRef, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, RefreshCw, Video } from "lucide-react";
+import { useReportsEventStats } from "@/api/generated/reports/reports";
 import { useEventsList } from "@/api/generated/events/events";
 import { useUsecasesList } from "@/api/generated/usecases/usecases";
 import { useCamerasList } from "@/api/generated/cameras/cameras";
@@ -116,10 +117,16 @@ export function EventsExplorerPage({ date: picked }: { date?: string } = {}) {
     setCursor(undefined);
     setAccumulatedRows([]);
   };
+  // Counts per severity for the day, shown on the quick filters (Alerts stands in for "Open" until events have a status).
+  const sevStats = useReportsEventStats({ ...day, bucket: "day", groupBy: "severity" });
+  const sevCount = (re: RegExp) =>
+    (sevStats.data?.rows ?? []).filter((r) => re.test(String(r.group?.severity ?? ""))).reduce((a, r) => a + r.count, 0);
+  const counts = { alerts: sevCount(/^(warning|critical)$/i), critical: sevCount(/^critical$/i), all: sevCount(/./) };
   const quick = [
-    { t: "All events", uc: "ALL", sev: "ALL" },
-    { t: "Critical", uc: "ALL", sev: "critical" },
-    ...(usecasesQuery.data ?? []).map((u) => ({ t: u.label, uc: u.id, sev: "ALL" })),
+    { t: "Alerts", uc: "ALL", sev: "warning,critical", n: counts.alerts },
+    { t: "Critical", uc: "ALL", sev: "critical", n: counts.critical },
+    { t: "All events", uc: "ALL", sev: "ALL", n: counts.all },
+    ...(usecasesQuery.data ?? []).map((u) => ({ t: u.label, uc: u.id, sev: "ALL", n: undefined as number | undefined })),
   ];
   const isQuickOn = (q: { uc: string; sev: string }) =>
     selectedUseCase === q.uc && selectedSeverity === q.sev && selectedType === "ALL" && selectedCamera === "ALL";
@@ -177,7 +184,16 @@ export function EventsExplorerPage({ date: picked }: { date?: string } = {}) {
             const q = quick.find((x) => x.t === t);
             if (q) resetTo(q.uc, q.sev);
           }}
-          options={quick.slice(0, 2).map((q) => ({ value: q.t, label: q.t }))}
+          options={quick.slice(0, 3).map((q) => ({
+            value: q.t,
+            label: sevStats.data ? (
+              <>
+                {q.t} <span className="tabular-nums opacity-70">{fmtNum(q.n ?? 0)}</span>
+              </>
+            ) : (
+              q.t
+            ),
+          }))}
         />
         <select
           value={selectedUseCase}
@@ -205,6 +221,7 @@ export function EventsExplorerPage({ date: picked }: { date?: string } = {}) {
           <option value="info">Severity: Info</option>
           <option value="warning">Severity: Warning</option>
           <option value="critical">Severity: Critical</option>
+          <option value="warning,critical">Severity: Warnings and criticals</option>
         </select>
         <select
           value={selectedCamera}
