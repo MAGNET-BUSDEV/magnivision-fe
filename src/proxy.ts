@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
-export const SESSION_COOKIE = 'zoo_session';
+export const SESSION_COOKIE = 'mv_session';
 
 const PUBLIC_ASSET = /\.(?:svg|png|jpg|jpeg|webp|ico)$/;
 
