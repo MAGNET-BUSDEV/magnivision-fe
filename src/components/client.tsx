@@ -56,8 +56,6 @@ const fmtPillDate = (d: string, today: string) => {
   return d === today ? `Today, ${label}` : label;
 };
 
-// Day picker that keeps the other query params (filters) in the URL: a glass pill with the date,
-// the native date input laid over it, and small previous/next day buttons.
 export function DatePicker({ date, today }: { date: string; today: string }) {
   const router = useRouter();
   const path = usePathname();
