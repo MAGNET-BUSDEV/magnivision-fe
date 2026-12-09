@@ -2,72 +2,67 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Activity as ActivityIcon, AlertTriangle, Banknote, Car, Settings2, Target, Utensils, WifiOff } from "lucide-react";
+import { AlertTriangle, Camera, Settings2, WifiOff } from "lucide-react";
 import { useEventsList } from "@/api/generated/events/events";
 import { useReportsEventStats } from "@/api/generated/reports/reports";
 import { useCamerasList } from "@/api/generated/cameras/cameras";
-import { useUsecasesList } from "@/api/generated/usecases/usecases";
-import type { CameraViewDto, EventRowDto } from "@/api/generated/magniVisionAPI.schemas";
-import type { CameraStatus } from "@/contract/web";
+import type { EventRowDto } from "@/api/generated/magniVisionAPI.schemas";
 import { useStatus } from "@/live";
 import { useMe } from "@/auth/AuthProvider";
 import { roleAtLeast } from "@/auth/roles";
-import { Badge, GLASS_SURFACE, PageHeader, SeverityBadge, type Tone } from "@/components/ui";
+import { GLASS_SURFACE, PageHeader } from "@/components/ui";
 import { EvidenceButton } from "@/components/EvidenceButton";
 import { LivePausedBadge } from "@/components/LivePausedBadge";
-import { cameraUseCases, firstConfigError, readUseCaseLive } from "@/lib/camera-usecases";
+import { firstConfigError } from "@/lib/camera-usecases";
 import { fmtLocalTime, localDayRange, localHour, siteZoneLabel } from "@/lib/time";
 import { useToday } from "@/lib/useToday";
 import { useNow } from "@/lib/useNow";
 import { fmtNum } from "@/lib/util";
-import { summaryValues } from "@/usecases/_generic/summary";
 import { describeEvent, groupByHour, isAlert } from "./activity";
 
 const PAGE = 50;
 const MAX_ROWS = 200;
-type Kind = "all" | "alerts" | "counts" | "status";
-
-const UC_ICON: Record<string, typeof Car> = {
-  vehicle_gate: Car,
-  cashier_presence: Banknote,
-  restaurant_counter: Utensils,
-  restaurant_table: Utensils,
-  horse_riding: Target,
-};
+/** How long a warning or critical event counts as happening now. */
+const OPEN_MIN = 15;
+type Show = "all" | "problems";
+type Level = "crit" | "warn" | "info";
 
 const hm = (iso: string) => fmtLocalTime(iso).slice(0, 5);
+const levelOf = (severity: string): Level => (/critical/i.test(severity) ? "crit" : /warning/i.test(severity) ? "warn" : "info");
 
-function Kpi({ label, value, sub, tone }: { label: string; value: string; sub: string; tone?: "crit" }) {
+const LEVEL = {
+  crit: { label: "Critical", card: "border-crit bg-[#FFF3F2]", badge: "bg-crit-bg text-crit-ink", dot: "bg-crit", ink: "text-crit-ink" },
+  warn: { label: "Warning", card: "border-warn bg-[#FFF8EE]", badge: "bg-warn-bg text-gold-ink", dot: "bg-warn", ink: "text-gold-ink" },
+  info: { label: "Info", card: "", badge: "", dot: "bg-ink/20", ink: "text-muted" },
+} as const;
+
+function LevelBadge({ level }: { level: "crit" | "warn" }) {
   return (
-    <div className={`${GLASS_SURFACE} flex min-w-0 flex-col gap-1 rounded-[20px] px-[18px] py-4`}>
-      <span className="text-[13px] font-bold text-muted">{label}</span>
-      <span className={`truncate text-[26px] font-extrabold tracking-[-0.02em] tabular-nums ${tone === "crit" ? "text-crit-ink" : "text-ink"}`}>{value}</span>
-      <span className="truncate text-[12.5px] text-muted">{sub}</span>
-    </div>
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-extrabold whitespace-nowrap ${LEVEL[level].badge}`}>
+      <AlertTriangle aria-hidden className="size-3.5" />
+      {LEVEL[level].label}
+    </span>
   );
 }
 
-function camState(cam: CameraViewDto, s: CameraStatus | null | undefined): { tone: Tone; label: string } {
-  if (!cam.enabled) return { tone: "off", label: "Inactive" };
-  if (!s) return { tone: "off", label: "Offline" };
-  if (s.state !== "RUNNING") return { tone: "warn", label: "Reconnecting" };
-  if (firstConfigError(s)) return { tone: "warn", label: "Config rejected" };
-  return { tone: "good", label: "Live" };
-}
+const ago = (ms: number) => {
+  const m = Math.max(0, Math.round(ms / 60_000));
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
+};
 
-function Spark({ values, alert }: { values: number[]; alert: boolean }) {
-  const max = Math.max(1, ...values);
-  return (
-    <svg aria-hidden width={values.length * 9} height="28" viewBox={`0 0 ${values.length * 9} 28`} className="shrink-0">
-      {values.map((v, i) => {
-        const h = Math.max(2, Math.round((v / max) * 26));
-        return <rect key={i} x={i * 9} y={28 - h} width="6" height={h} rx="2" className={alert ? "fill-crit" : "fill-accent"} opacity={i === values.length - 1 ? 1 : 0.35} />;
-      })}
-    </svg>
-  );
-}
+type Need = {
+  key: string;
+  level: "crit" | "warn";
+  title: string;
+  detail: string;
+  since: string | null;
+  href: string;
+  action: string;
+  snapshotUrl?: string | null;
+  placeholder?: { Icon: typeof Camera; text: string };
+};
 
-// Overview: what the cameras caught, newest first. New rows wait behind a "Show" button so the list never jumps.
+// Overview for the person on shift: what needs them now, then a short list of what happened today.
 export function ActivityOverview({ date: picked }: { date?: string }) {
   const today = useToday();
   const date = picked ?? today;
@@ -76,136 +71,83 @@ export function ActivityOverview({ date: picked }: { date?: string }) {
   const now = useNow();
 
   const camerasQuery = useCamerasList();
-  const catalogQuery = useUsecasesList();
   const { cameras: liveStatus } = useStatus();
   const { me } = useMe();
-  // A rejected config is for the people who can fix zones (MANAGER+); operators don't see it in Needs attention.
+  // A rejected config is for the people who can fix zones (MANAGER+); operators don't see it in Needs you now.
   const canFixZones = roleAtLeast(me?.role ?? "USER", "MANAGER");
   const cameras = useMemo(() => camerasQuery.data ?? [], [camerasQuery.data]);
-  const catalog = catalogQuery.data ?? [];
-  const ucLabel = (id: string | null | undefined) => (id ? (catalog.find((u) => u.id === id)?.label ?? id) : "Camera");
-  const camById = useMemo(() => new Map(cameras.map((c) => [c.id, c])), [cameras]);
 
-  const [kind, setKind] = useState<Kind>("all");
-  const [area, setArea] = useState("");
-  const [useCase, setUseCase] = useState("");
+  const [show, setShow] = useState<Show>("all");
   const [limit, setLimit] = useState(PAGE);
   // Rows newer than this stay behind the "new" button. While paused, the button hides too.
   const [shownUntil, setShownUntil] = useState(() => new Date().toISOString());
   const [paused, setPaused] = useState(false);
 
-  const areas = [...new Set(cameras.map((c) => c.area).filter((a): a is string => Boolean(a)))].sort();
-  const areaCamIds = area ? cameras.filter((c) => c.area === area).map((c) => c.id) : [];
-
-  const eventsQuery = useEventsList({
-    ...day,
-    limit,
-    ...(kind === "alerts" ? { severity: "warning,critical" } : {}),
-    // Counts: the routine (info) events; status changes: what the engine says about cameras (the `system` use case).
-    ...(kind === "counts" ? { severity: "info" } : {}),
-    ...(kind === "status" ? { useCase: "system" } : {}),
-    ...(areaCamIds.length ? { cameraIds: areaCamIds.join(",") } : {}),
-    ...(useCase && kind !== "status" ? { useCase } : {}),
-  });
+  const eventsQuery = useEventsList({ ...day, limit, ...(show === "problems" ? { severity: "warning,critical" } : {}) });
+  // Problems of the last minutes for "Needs you now", whatever the list below shows.
+  const recentQuery = useEventsList({ ...day, limit: 20, severity: "warning,critical" });
   const totalsQuery = useReportsEventStats({ ...day, bucket: "day", groupBy: "severity" });
-  const perCamQuery = useReportsEventStats({ ...day, bucket: "hour", groupBy: "camera" });
 
   const all = eventsQuery.data?.rows ?? [];
   const fresh = isToday ? all.filter((r) => r.time > shownUntil) : [];
   const rows = isToday ? all.filter((r) => r.time <= shownUntil) : all;
   const groups = groupByHour(rows, localHour, now);
 
-  // Totals for the day.
   let total = 0;
   let alerts = 0;
   for (const r of totalsQuery.data?.rows ?? []) {
     total += r.count;
     if (isAlert(String(r.group?.severity ?? ""))) alerts += r.count;
   }
-  const perCam = new Map<string, Map<string, number>>();
-  for (const r of perCamQuery.data?.rows ?? []) {
-    const id = String(r.group?.camera ?? "");
-    if (!id) continue;
-    const m = perCam.get(id) ?? new Map<string, number>();
-    m.set(r.bucketStart, (m.get(r.bucketStart) ?? 0) + r.count);
-    perCam.set(id, m);
-  }
-  const camTotals = [...perCam.entries()].map(([id, m]) => [id, [...m.values()].reduce((a, b) => a + b, 0)] as const).sort((a, b) => b[1] - a[1]);
-  const busiest = camTotals[0];
-  const allHours = [...new Set((perCamQuery.data?.rows ?? []).map((r) => r.bucketStart))].sort();
-  const hours = allHours.slice(-6);
-  // Quietest hour: the hour with the fewest activities among the hours that saw any.
-  const perHour = new Map<string, number>();
-  for (const r of perCamQuery.data?.rows ?? []) perHour.set(r.bucketStart, (perHour.get(r.bucketStart) ?? 0) + r.count);
-  const quietest = [...perHour.entries()].sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]))[0];
 
   const enabled = cameras.filter((c) => c.enabled);
   const reporting = enabled.filter((c) => liveStatus[c.id]).length;
 
-  // Needs attention: cameras that stopped, configs the engine refused, and critical events of the last 15 minutes.
-  const attention: { key: string; tone: Tone; Icon: typeof Car; title: string; detail: string; href: string; action: string }[] = [];
+  // Needs you now: warning and critical events of the last minutes, cameras that stopped, and (for managers) rejected configs.
+  const needs: Need[] = [];
   if (isToday) {
-    for (const e of all.filter((r) => /critical/i.test(r.severity) && now - new Date(r.time).getTime() < 15 * 60_000).slice(0, 3)) {
-      attention.push({
+    const seen = new Set<string>();
+    for (const e of recentQuery.data?.rows ?? []) {
+      if (now - new Date(e.time).getTime() > OPEN_MIN * 60_000) continue;
+      // one card per camera and type: the newest one
+      const k = `${e.cameraId}|${e.type}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      const lv = levelOf(e.severity);
+      if (lv === "info") continue;
+      const d = describeEvent(e);
+      needs.push({
         key: `e-${e.id}`,
-        tone: "crit",
-        Icon: AlertTriangle,
-        title: `${describeEvent(e).title} · ${e.cameraName ?? e.cameraId ?? ""}`,
-        detail: `at ${hm(e.time)}`,
+        level: lv,
+        title: d.title,
+        detail: [e.cameraName ?? e.cameraId, d.detail].filter(Boolean).join(" · "),
+        since: e.time,
         href: e.cameraId ? `/operational/${encodeURIComponent(e.cameraId)}` : "/events",
         action: "Open",
+        snapshotUrl: e.snapshotUrl,
       });
     }
+    for (const c of enabled) {
+      const s = liveStatus[c.id];
+      const href = `/operational/${encodeURIComponent(c.id)}`;
+      if (!s) needs.push({ key: `o-${c.id}`, level: "crit", title: `${c.name} stopped reporting`, detail: c.area ?? c.id, since: null, href, action: "Check", placeholder: { Icon: WifiOff, text: "No video" } });
+      else if (s.state !== "RUNNING")
+        needs.push({ key: `w-${c.id}`, level: "warn", title: `${c.name} is reconnecting`, detail: `${c.area ?? c.id} · ${s.fps.toFixed(1)} fps`, since: null, href, action: "Check", placeholder: { Icon: WifiOff, text: "Reconnecting" } });
+      const err = firstConfigError(s);
+      if (err && canFixZones)
+        needs.push({ key: `c-${c.id}`, level: "warn", title: `${c.name}: config rejected`, detail: err, since: null, href: `/config/cameras/${encodeURIComponent(c.id)}/zones`, action: "Fix zones", placeholder: { Icon: Settings2, text: "Config" } });
+    }
+    needs.sort((a, b) => (a.level === b.level ? 0 : a.level === "crit" ? -1 : 1));
   }
-  for (const c of enabled) {
-    const s = liveStatus[c.id];
-    if (!s) attention.push({ key: `o-${c.id}`, tone: "off", Icon: WifiOff, title: `${c.name} is not reporting`, detail: c.area ?? c.id, href: `/operational/${encodeURIComponent(c.id)}`, action: "Check" });
-    else if (s.state !== "RUNNING")
-      attention.push({ key: `w-${c.id}`, tone: "warn", Icon: WifiOff, title: `${c.name} is reconnecting`, detail: `${s.fps.toFixed(1)} fps`, href: `/operational/${encodeURIComponent(c.id)}`, action: "Check" });
-    const err = firstConfigError(s);
-    if (err && canFixZones)
-      attention.push({ key: `c-${c.id}`, tone: "warn", Icon: Settings2, title: `${c.name}: config rejected`, detail: err, href: `/config/cameras/${encodeURIComponent(c.id)}/zones`, action: "Fix zones" });
-  }
+  const shown = needs.slice(0, 3);
 
-  const attnCrit = attention.filter((a) => a.tone === "crit").length;
-  const attnWarn = attention.length - attnCrit;
-
-  const camRows = enabled
-    .map((c) => ({ cam: c, st: camState(c, liveStatus[c.id]) }))
-    .sort((a, b) => (a.st.tone === "good" ? 1 : 0) - (b.st.tone === "good" ? 1 : 0));
-
-  // Needs attention: in the side column on wide screens, above the feed on phones and tablets (mockup US-Ringkasan).
-  const attentionCard = (hid: string) => (
-  <section aria-labelledby={hid} className={`${GLASS_SURFACE} rounded-3xl p-5`}>
-    <h2 id={hid} className="mb-1 text-lg font-extrabold text-ink">
-      Needs attention
-    </h2>
-    {attention.length === 0 ? (
-      <p className="py-3 text-sm text-muted">Nothing right now. Every camera is reporting.</p>
-    ) : (
-      <ul>
-        {attention.slice(0, 6).map((a) => (
-          <li key={a.key} className="flex items-start gap-2.5 border-t border-ink/[0.07] py-2.5 first:border-t-0">
-            <a.Icon aria-hidden className={`mt-0.5 size-[18px] shrink-0 ${a.tone === "crit" ? "text-crit" : a.tone === "warn" ? "text-gold-ink" : "text-muted"}`} />
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="text-sm font-extrabold text-ink">{a.title}</span>
-              <span className="truncate text-[12.5px] text-muted">{a.detail}</span>
-            </span>
-            <Link href={a.href} className="shrink-0 text-[13px] font-extrabold whitespace-nowrap text-accent hover:underline">
-              {a.action}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    )}
-  </section>
-  );
-
-  const selectCls = "min-h-11 rounded-[14px] border border-white/80 bg-white/[0.66] px-3 text-[13.5px] font-extrabold text-ink";
+  const subtitle = isToday
+    ? `${needs.length ? `${needs.length} need${needs.length === 1 ? "s" : ""} you now` : "Nothing needs you now"} · ${fmtNum(alerts)} alerts · ${totalsQuery.isLoading ? "…" : fmtNum(total)} activities · ${reporting} of ${enabled.length} cameras reporting`
+    : `${fmtNum(alerts)} alerts · ${totalsQuery.isLoading ? "…" : fmtNum(total)} activities on this day`;
 
   return (
     <>
-      <PageHeader title="Overview" subtitle="What the cameras caught, newest first. New activity appears here as it happens." date={date}>
+      <PageHeader title={isToday ? "Today" : "Overview"} subtitle={subtitle} date={date}>
         {isToday && (
           <button
             type="button"
@@ -221,222 +163,170 @@ export function ActivityOverview({ date: picked }: { date?: string }) {
         )}
       </PageHeader>
 
-      <div className="mb-5 xl:hidden">{attentionCard("attn-h-top")}</div>
-
-      <div className="mb-5 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <Kpi label={isToday ? "Activities today" : "Activities"} value={totalsQuery.isLoading ? "…" : fmtNum(total)} sub={`Across ${enabled.length} cameras`} />
-        <Kpi
-          label="Need attention"
-          value={fmtNum(attention.length)}
-          sub={attention.length ? `${attnCrit} critical, ${attnWarn} warning${attnWarn === 1 ? "" : "s"}` : `${fmtNum(alerts)} alerts today, none open`}
-          tone={attnCrit ? "crit" : undefined}
-        />
-        <Kpi
-          label="Busiest camera"
-          value={busiest ? (camById.get(busiest[0])?.name ?? busiest[0]) : "—"}
-          sub={busiest ? `${fmtNum(busiest[1])} activities` : "No activity yet"}
-        />
-        <Kpi
-          label="Quietest hour"
-          value={quietest ? `${localHour(quietest[0])}:00` : "—"}
-          sub={quietest ? `${fmtNum(quietest[1])} activities · ${reporting} of ${enabled.length} cameras reporting` : `${reporting} of ${enabled.length} cameras reporting`}
-        />
-      </div>
-
-      <div className="mb-5 flex flex-wrap items-center gap-2.5">
-        <div role="group" aria-label="Activity type" className={`${GLASS_SURFACE} inline-flex max-w-full gap-0.5 overflow-x-auto rounded-[14px] p-1 [scrollbar-width:none]`}>
-          {(
-            [
-              ["all", "All"],
-              ["alerts", "Alerts"],
-              ["counts", "Counts"],
-              ["status", "Status changes"],
-            ] as const
-          ).map(([k, l]) => (
-            <button
-              key={k}
-              type="button"
-              aria-pressed={kind === k}
-              onClick={() => {
-                setKind(k);
-                setLimit(PAGE);
-              }}
-              className={`min-h-9 shrink-0 cursor-pointer rounded-[10px] px-3.5 text-[13.5px] whitespace-nowrap ${kind === k ? "bg-ink font-extrabold text-white" : "font-bold text-ink-2 hover:bg-white"}`}
-            >
-              {l}
-            </button>
-          ))}
-        </div>
-        <label className="inline-flex items-center gap-2 text-[13px] font-bold text-muted">
-          Area
-          <select value={area} onChange={(e) => setArea(e.target.value)} className={selectCls}>
-            <option value="">All areas</option>
-            {areas.map((a) => (
-              <option key={a} value={a}>
-                {a}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="inline-flex items-center gap-2 text-[13px] font-bold text-muted">
-          Use case
-          <select value={useCase} onChange={(e) => setUseCase(e.target.value)} className={selectCls}>
-            <option value="">All use cases</option>
-            {catalog.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <section aria-labelledby="activity-h" className={`${GLASS_SURFACE} min-w-0 overflow-hidden rounded-3xl`}>
-          <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-[18px] pb-3">
-            <h2 id="activity-h" className="text-lg font-extrabold text-ink">
-              Activity
+      {isToday && (
+        <section aria-labelledby="needs-h" className={`${GLASS_SURFACE} mb-5 rounded-3xl p-4 sm:p-[22px]`}>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 id="needs-h" className="text-[20px] font-extrabold tracking-[-0.02em] text-ink sm:text-[22px]">
+              Needs you now
             </h2>
-            <div className="flex items-center gap-2">
-              <LivePausedBadge />
-              {paused && <span className="text-[13px] font-bold text-muted">Paused</span>}
-              {fresh.length > 0 && !paused && (
-                <button
-                  type="button"
-                  onClick={() => setShownUntil(new Date().toISOString())}
-                  className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full bg-[#ECE8FB] px-3.5 text-[13px] font-extrabold text-[#4A3896] hover:brightness-95"
-                >
-                  <span aria-hidden className="size-[7px] rounded-full bg-accent" />
-                  {fresh.length} new · Show
-                </button>
-              )}
-            </div>
+            <Link href="/events" className="text-sm font-extrabold whitespace-nowrap text-accent hover:underline">
+              {needs.length > shown.length ? `All problems (${needs.length})` : "All problems"}
+            </Link>
           </div>
-          {eventsQuery.isLoading ? (
-            <p className="border-t border-ink/[0.07] px-5 py-12 text-center text-sm text-muted">Loading activity…</p>
-          ) : eventsQuery.isError ? (
-            <p className="border-t border-ink/[0.07] px-5 py-12 text-center text-sm text-crit-ink">Couldn&apos;t load the activity. It retries on its own.</p>
-          ) : rows.length === 0 ? (
-            <p className="border-t border-ink/[0.07] px-5 py-12 text-center text-sm text-muted">
-              {fresh.length ? "New activity is waiting above." : `Nothing caught ${isToday ? "yet today" : `on ${date}`}${kind === "alerts" ? " that needs attention" : ""}.`}
-            </p>
+          {shown.length === 0 ? (
+            <p className="rounded-2xl bg-good-bg px-4 py-5 text-[15px] font-bold text-good-ink">All clear. Nothing needs you right now.</p>
           ) : (
-            <ul>
-              {groups.map((g) => (
-                <li key={g.label}>
-                  <p className="border-t border-ink/[0.07] px-5 pt-3.5 pb-1.5 text-xs font-extrabold text-muted">{g.label}</p>
-                  <ul>
-                    {g.rows.map((e) => (
-                      <ActivityRow key={e.id} e={e} ucLabel={ucLabel(e.useCase)} date={date} />
-                    ))}
-                  </ul>
-                </li>
+            <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {shown.map((n) => (
+                <NeedCard key={n.key} n={n} now={now} />
               ))}
             </ul>
           )}
-          {eventsQuery.data?.nextCursor && limit < MAX_ROWS && (
-            <div className="flex justify-center border-t border-ink/[0.07] px-5 py-3.5">
-              <button type="button" onClick={() => setLimit((l) => l + PAGE)} className="min-h-11 cursor-pointer text-sm font-extrabold text-accent hover:underline">
-                Load earlier activity
-              </button>
-            </div>
-          )}
-          {eventsQuery.data?.nextCursor && limit >= MAX_ROWS && (
-            <div className="flex justify-center border-t border-ink/[0.07] px-5 py-3.5">
-              <Link href="/events" className="min-h-11 text-sm leading-[44px] font-extrabold text-accent hover:underline">
-                See all in Events
-              </Link>
-            </div>
-          )}
         </section>
+      )}
 
-        <div className="flex min-w-0 flex-col gap-5">
-          <div className="hidden xl:block">{attentionCard("attn-h")}</div>
-
-          <section aria-labelledby="cams-h" className={`${GLASS_SURFACE} min-w-0 overflow-hidden rounded-3xl`}>
-            <div className="flex items-baseline justify-between px-5 pt-[18px] pb-2.5">
-              <h2 id="cams-h" className="text-lg font-extrabold text-ink">
-                Cameras now
-              </h2>
-              <Link href="/operational" className="text-[13px] font-extrabold text-accent hover:underline">
-                All cameras
-              </Link>
-            </div>
-            {camerasQuery.isLoading ? (
-              <p className="border-t border-ink/[0.07] px-5 py-6 text-sm text-muted">Loading cameras…</p>
-            ) : (
-              <ul>
-                {camRows.slice(0, 8).map(({ cam, st }) => {
-                  const uc = cameraUseCases(cam, true)[0];
-                  const vals = uc ? summaryValues(catalog.find((u) => u.id === uc.useCase), readUseCaseLive(liveStatus[cam.id], uc.useCase)).slice(0, 2) : [];
-                  const line = vals.length ? vals.map((v) => `${v.label} ${v.text}`).join(" · ") : uc ? ucLabel(uc.useCase) : "No use case";
-                  const counts = hours.map((h) => perCam.get(cam.id)?.get(h) ?? 0);
-                  return (
-                    <li key={cam.id} className="flex items-center gap-3 border-t border-ink/[0.07] px-5 py-2.5">
-                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <Link href={`/operational/${encodeURIComponent(cam.id)}`} className="truncate text-sm font-extrabold text-ink hover:underline">
-                          {cam.name}
-                        </Link>
-                        <span className="truncate text-[12.5px] text-muted">{line}</span>
-                      </span>
-                      {counts.length > 1 && <Spark values={counts} alert={st.tone === "crit"} />}
-                      <Badge tone={st.tone}>{st.label}</Badge>
-                    </li>
-                  );
-                })}
-              </ul>
+      <section aria-labelledby="activity-h" className={`${GLASS_SURFACE} min-w-0 overflow-hidden rounded-3xl`}>
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-[18px] pb-3 sm:px-[22px]">
+          <h2 id="activity-h" className="text-[20px] font-extrabold tracking-[-0.02em] text-ink sm:text-[22px]">
+            {isToday ? "What happened today" : "What happened"}
+          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <LivePausedBadge />
+            {paused && <span className="text-[13px] font-bold text-muted">Paused</span>}
+            {fresh.length > 0 && !paused && (
+              <button
+                type="button"
+                onClick={() => setShownUntil(new Date().toISOString())}
+                className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full bg-[#ECE8FB] px-3.5 text-[13px] font-extrabold text-[#4A3896] hover:brightness-95"
+              >
+                <span aria-hidden className="size-[7px] rounded-full bg-accent" />
+                {fresh.length} new · Show
+              </button>
             )}
-            {hours.length > 1 && <p className="px-5 pt-1 pb-4 text-xs text-muted">Bars: activity per hour, last {hours.length} hours.</p>}
-          </section>
+            <div role="group" aria-label="Show" className="inline-flex gap-0.5 rounded-[14px] bg-white/70 p-1">
+              {(
+                [
+                  ["all", "All"],
+                  ["problems", "Problems only"],
+                ] as const
+              ).map(([k, l]) => (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={show === k}
+                  onClick={() => {
+                    setShow(k);
+                    setLimit(PAGE);
+                  }}
+                  className={`min-h-9 shrink-0 cursor-pointer rounded-[10px] px-3.5 text-[13.5px] whitespace-nowrap ${show === k ? "bg-ink font-extrabold text-white" : "font-bold text-ink-2 hover:bg-white"}`}
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
-      </div>
+        {eventsQuery.isLoading ? (
+          <p className="border-t border-ink/[0.07] px-5 py-12 text-center text-sm text-muted">Loading activity…</p>
+        ) : eventsQuery.isError ? (
+          <p className="border-t border-ink/[0.07] px-5 py-12 text-center text-sm text-crit-ink">Couldn&apos;t load the activity. It retries on its own.</p>
+        ) : rows.length === 0 ? (
+          <p className="border-t border-ink/[0.07] px-5 py-12 text-center text-sm text-muted">
+            {fresh.length ? "New activity is waiting above." : `Nothing caught ${isToday ? "yet today" : `on ${date}`}${show === "problems" ? " that needs attention" : ""}.`}
+          </p>
+        ) : (
+          <ul>
+            {groups.map((g) => (
+              <li key={g.label}>
+                <p className="border-t border-ink/[0.07] px-4 pt-3.5 pb-1 text-xs font-extrabold text-muted sm:px-[22px]">{g.label}</p>
+                <ul className="px-2 pb-1 sm:px-3.5">
+                  {g.rows.map((e) => (
+                    <ActivityRow key={e.id} e={e} date={date} />
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        )}
+        {eventsQuery.data?.nextCursor && limit < MAX_ROWS && (
+          <div className="flex justify-center border-t border-ink/[0.07] px-5 py-3.5">
+            <button type="button" onClick={() => setLimit((l) => l + PAGE)} className="min-h-11 cursor-pointer text-sm font-extrabold text-accent hover:underline">
+              Show earlier
+            </button>
+          </div>
+        )}
+        {eventsQuery.data?.nextCursor && limit >= MAX_ROWS && (
+          <div className="flex justify-center border-t border-ink/[0.07] px-5 py-3.5">
+            <Link href="/events" className="min-h-11 text-sm leading-[44px] font-extrabold text-accent hover:underline">
+              See all in Events
+            </Link>
+          </div>
+        )}
+      </section>
     </>
   );
 }
 
-function ActivityRow({ e, ucLabel, date }: { e: EventRowDto; ucLabel: string; date: string }) {
+function NeedCard({ n, now }: { n: Need; now: number }) {
+  const L = LEVEL[n.level];
+  const P = n.placeholder;
+  return (
+    <li className={`flex min-w-0 flex-col gap-3 rounded-[22px] border-2 p-3 ${L.card}`}>
+      <Link href={n.href} aria-hidden tabIndex={-1} className="relative block h-[150px] overflow-hidden rounded-[14px] bg-[linear-gradient(160deg,#3a3550,#1b1a2e)]">
+        {n.snapshotUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- a session-protected JPEG from the API, nothing to optimize
+          <img src={n.snapshotUrl} alt="" loading="lazy" className="size-full object-cover" />
+        ) : (
+          <span className="grid size-full place-items-center text-[13px] font-bold text-white/70">
+            <span className="flex flex-col items-center gap-1.5">
+              {P ? <P.Icon className="size-5" /> : <Camera className="size-5" />}
+              {P?.text ?? "No photo"}
+            </span>
+          </span>
+        )}
+      </Link>
+      <div className="flex flex-col gap-1 px-1">
+        <span className="flex items-center justify-between gap-2">
+          <LevelBadge level={n.level} />
+          {n.since && <span className={`font-mono text-[13px] font-bold ${L.ink}`}>for {ago(now - new Date(n.since).getTime())}</span>}
+        </span>
+        <span className="text-[18px] leading-snug font-extrabold tracking-[-0.01em] text-ink">{n.title}</span>
+        <span className="truncate text-sm text-ink-2">{n.detail}</span>
+      </div>
+      <div className="px-1 pb-1">
+        <Link
+          href={n.href}
+          className="inline-flex min-h-11 items-center rounded-xl bg-accent px-[18px] text-sm font-extrabold text-white shadow-[0_10px_22px_rgba(110,86,207,0.28)] hover:brightness-105"
+        >
+          {n.action}
+        </Link>
+      </div>
+    </li>
+  );
+}
+
+function ActivityRow({ e, date }: { e: EventRowDto; date: string }) {
   const { title, detail } = describeEvent(e);
-  const Icon = (e.useCase && UC_ICON[e.useCase]) || ActivityIcon;
-  const crit = /critical/i.test(e.severity);
-  const warn = /warning/i.test(e.severity);
-  const iconCls = crit ? "bg-crit-bg text-crit-ink" : warn ? "bg-warn-bg text-gold-ink" : "bg-[#ECE8FB] text-accent";
+  const lv = levelOf(e.severity);
+  const problem = lv !== "info";
   const cam = e.cameraName ?? e.cameraId ?? "Camera";
   const evTitle = `${cam} · ${date} ${fmtLocalTime(e.time)} ${siteZoneLabel()}`;
   const hasEvidence = Boolean(e.snapshotUrl || e.clipUrl);
   return (
-    <li className="flex items-center gap-3.5 border-t border-ink/[0.07] px-5 py-3 transition-colors hover:bg-accent/[0.04]">
-      <span className="w-11 shrink-0 font-mono text-[13px] text-muted">{hm(e.time)}</span>
-      <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-[11px] ${iconCls}`}>
-        <Icon className="size-[18px]" />
-      </span>
-      {hasEvidence && (
-        <span className="hidden sm:block">
-          <EvidenceButton snapshotUrl={e.snapshotUrl} clipUrl={e.clipUrl} eventId={e.id} evidence={e.evidence} title={evTitle} variant="feed" />
-        </span>
-      )}
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="flex flex-wrap items-center gap-2">
-          <span className="text-[15px] font-extrabold text-ink">{title}</span>
-          {(crit || warn) && <SeverityBadge severity={e.severity} />}
-        </span>
-        <span className="flex flex-wrap items-center gap-1.5">
-          <span className="rounded-lg bg-ink/[0.06] px-2 py-0.5 text-xs font-bold text-ink-2">{cam}</span>
-          <span className="rounded-lg bg-ink/[0.06] px-2 py-0.5 text-xs font-bold text-ink-2">{ucLabel}</span>
-          {detail && <span className="text-[13px] text-muted">{detail}</span>}
+    <li className="grid grid-cols-[48px_12px_minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-accent/[0.04] sm:grid-cols-[56px_12px_minmax(0,1fr)_96px_44px] sm:gap-3.5">
+      <span className="font-mono text-[13px] text-muted sm:text-sm">{hm(e.time)}</span>
+      <span aria-hidden className={`size-3 rounded-full ${LEVEL[lv].dot}`} />
+      <span className="flex min-w-0 flex-col">
+        <span className={`text-[15px] leading-snug text-ink ${problem ? "font-extrabold" : "font-semibold"}`}>{title}</span>
+        <span className="truncate text-[13px] text-muted">
+          {cam}
+          {detail ? ` · ${detail}` : ""}
+          {problem && <span className={`font-extrabold sm:hidden ${LEVEL[lv].ink}`}> · {LEVEL[lv].label}</span>}
         </span>
       </span>
-      <span className="flex shrink-0 flex-col items-end gap-1">
-        {/* Critical rows lead with the clip; on phones (no thumbnail) every row with evidence gets the button. */}
-        {hasEvidence && (
-          <span className={crit ? "" : "sm:hidden"}>
-            <EvidenceButton snapshotUrl={e.snapshotUrl} clipUrl={e.clipUrl} eventId={e.id} evidence={e.evidence} title={evTitle} variant="clip" />
-          </span>
-        )}
-        {e.cameraId && (!crit || !hasEvidence) && (
-          <Link href={`/operational/${encodeURIComponent(e.cameraId)}`} className="text-[13px] font-extrabold whitespace-nowrap text-accent hover:underline">
-            Open camera
-          </Link>
-        )}
+      <span className={`hidden text-right text-[13px] font-extrabold sm:block ${LEVEL[lv].ink}`}>{problem ? LEVEL[lv].label : ""}</span>
+      <span className="flex justify-end">
+        {hasEvidence && <EvidenceButton snapshotUrl={e.snapshotUrl} clipUrl={e.clipUrl} eventId={e.id} evidence={e.evidence} title={evTitle} variant="icon" />}
       </span>
     </li>
   );

@@ -40,8 +40,8 @@ export function EvidenceButton({
   title: string;
   eventId?: string;
   evidence?: EventEvidenceDto | null;
-  /** thumb: small snapshot; feed: wide snapshot with a REC tag when there is a clip; clip: a "View clip" button. */
-  variant?: "thumb" | "feed" | "clip";
+  /** thumb: small snapshot; feed: wide snapshot with a REC tag when there is a clip; clip: a "View clip" button; icon: a small play button. */
+  variant?: "thumb" | "feed" | "clip" | "icon";
 }) {
   const { me } = useMe();
   const queryClient = useQueryClient();
@@ -80,7 +80,17 @@ export function EvidenceButton({
 
   return (
     <>
-      {variant === "clip" ? (
+      {variant === "icon" ? (
+        <button
+          type="button"
+          onClick={openDialog}
+          aria-label={`${clipUrl ? "View clip" : "View photo"} ${title}`}
+          title={clipUrl ? "View clip" : "View photo"}
+          className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-[10px] bg-ink/[0.05] text-ink-2 hover:bg-accent hover:text-white"
+        >
+          {clipUrl ? <Play aria-hidden className="size-4" /> : <Film aria-hidden className="size-4" />}
+        </button>
+      ) : variant === "clip" ? (
         <button
           type="button"
           onClick={openDialog}
