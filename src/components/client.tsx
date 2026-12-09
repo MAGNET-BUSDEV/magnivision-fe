@@ -49,7 +49,6 @@ export function NavLinks() {
 }
 
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-
 const fmtPillDate = (d: string, today: string) => {
   const label = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
     new Date(`${d}T00:00:00Z`),
