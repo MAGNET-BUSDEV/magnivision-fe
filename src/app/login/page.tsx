@@ -9,6 +9,7 @@ import { useAuthLogin, getAuthMeQueryKey } from '@/api/generated/auth/auth';
 import { ApiError } from '@/api/http';
 import { safeNext } from '@/auth/safe-next';
 import { SiteLogo, SiteName } from '@/components/brand/SiteBrand';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 function LoginForm() {
   const router = useRouter();
@@ -119,7 +120,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="relative isolate flex min-h-screen overflow-hidden bg-[#f4f4f8]">
+    <div className="relative isolate flex min-h-screen overflow-hidden bg-[#f4f4f8] dark:bg-bg">
       {/* Background photo, anchored right so the eye stays in view. The frame keeps the photo's 3:2 ratio
           while covering the screen, so the detection box stays on the eye at every size. */}
       <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
@@ -133,11 +134,12 @@ export default function LoginPage() {
           </div>
         </div>
         {/* Lavender fade on the left so the form reads on top of the photo */}
-        <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(238,234,253,0.96)_0%,rgba(238,234,253,0.85)_38%,rgba(238,234,253,0.2)_70%,transparent_100%)] max-[899px]:bg-[rgba(238,234,253,0.82)]" />
+        <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(238,234,253,0.96)_0%,rgba(238,234,253,0.85)_38%,rgba(238,234,253,0.2)_70%,transparent_100%)] max-[899px]:bg-[rgba(238,234,253,0.82)] dark:bg-[linear-gradient(90deg,rgba(9,9,13,0.97)_0%,rgba(9,9,13,0.88)_38%,rgba(9,9,13,0.35)_70%,rgba(9,9,13,0.1)_100%)] dark:max-[899px]:bg-[rgba(9,9,13,0.86)]" />
       </div>
 
       <div className="flex w-full flex-col justify-between gap-10 px-5 py-8 sm:px-10 sm:py-10 lg:px-16">
         <div className="flex items-center gap-3">
+          <ThemeToggle className="order-last ml-auto grid border border-white/80 bg-white/70" />
           <SiteLogo size={42} className="shadow-[0_8px_20px_rgba(110,86,207,0.28)]" />
           <SiteName className="text-[20px] leading-tight" />
         </div>

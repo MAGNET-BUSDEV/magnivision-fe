@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
+import { ThemeMenuItem, ThemeToggle } from "./ThemeToggle";
 import { Bell, ChevronDown, ChevronsLeft, ChevronsRight, KeyRound, LogOut, Menu, Search, X } from "lucide-react";
 import { SiteLogo, SiteName } from "./brand/SiteBrand";
 import { MagnivisionMark, MagnivisionWordmark } from "./brand/MagnivisionMark";
@@ -98,26 +99,6 @@ function ConsoleStatusPill() {
         {clock ?? ""}
       </span>
     </Link>
-  );
-}
-
-// Superadmin (Magnet staff) inside a client site: who they are acting as, and the way back to the console.
-function SupportBanner() {
-  const siteName = useConsoleSites().current.name;
-  return (
-    <div role="status" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] bg-ink px-3.5 py-2.5 text-sm text-white">
-      <span aria-hidden className="size-2 shrink-0 rounded-full bg-violet-300" />
-      <span className="min-w-0 flex-1">
-        You are in <b>{siteName}</b> as Magnet support. Every change is written to this site&apos;s{" "}
-        <Link href="/system-log/audit" className="font-bold text-violet-200 underline-offset-2 hover:underline">
-          audit log
-        </Link>
-        .
-      </span>
-      <Link href="/console" className="font-extrabold whitespace-nowrap text-violet-200 hover:text-white">
-        Back to console
-      </Link>
-    </div>
   );
 }
 
@@ -247,6 +228,7 @@ function UserMenu({
           >
             <KeyRound aria-hidden className="size-4 text-muted" /> My account
           </Link>
+          <ThemeMenuItem className="sm:hidden" />
           <button
             role="menuitem"
             type="button"
@@ -481,6 +463,7 @@ export function CommandCenterShell({
             <span className="flex-1 truncate">Search cameras, events, people</span>
             <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-800">Soon</span>
           </div>
+          <ThemeToggle className={`${GLASS} hidden sm:grid`} />
           {!inConsole && (
           <Link
             href="/events"
@@ -489,7 +472,7 @@ export function CommandCenterShell({
           >
             <Bell aria-hidden className="size-5" strokeWidth={1.8} />
             {criticalToday > 0 && (
-              <span className="absolute top-2.5 right-[11px] size-2 rounded-full bg-crit shadow-[0_0_0_2px_#fff]" />
+              <span className="absolute top-2.5 right-[11px] size-2 rounded-full bg-crit shadow-[0_0_0_2px_#fff] dark:shadow-[0_0_0_2px_#121218]" />
             )}
           </Link>
           )}
@@ -497,7 +480,6 @@ export function CommandCenterShell({
         </header>
 
         <main className="w-full min-w-0 flex-1">
-          {superadmin && !inConsole && <SupportBanner />}
           <DiskBanner />
           <BackendBanner />
           {children}
