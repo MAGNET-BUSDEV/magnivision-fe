@@ -102,26 +102,6 @@ function ConsoleStatusPill() {
   );
 }
 
-// Superadmin (Magnet staff) inside a client site: who they are acting as, and the way back to the console.
-function SupportBanner() {
-  const siteName = useConsoleSites().current.name;
-  return (
-    <div role="status" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] bg-ink px-3.5 py-2.5 text-sm text-white">
-      <span aria-hidden className="size-2 shrink-0 rounded-full bg-violet-300" />
-      <span className="min-w-0 flex-1">
-        You are in <b>{siteName}</b> as Magnet support. Every change is written to this site&apos;s{" "}
-        <Link href="/system-log/audit" className="font-bold text-violet-200 underline-offset-2 hover:underline">
-          audit log
-        </Link>
-        .
-      </span>
-      <Link href="/console" className="font-extrabold whitespace-nowrap text-violet-200 hover:text-white">
-        Back to console
-      </Link>
-    </div>
-  );
-}
-
 // Superadmin brand: the Magnivision mark and wordmark, with the context under it.
 function MagnetBrand({ tag, collapsed }: { tag: string; collapsed?: boolean }) {
   return (
@@ -500,7 +480,6 @@ export function CommandCenterShell({
         </header>
 
         <main className="w-full min-w-0 flex-1">
-          {superadmin && !inConsole && <SupportBanner />}
           <DiskBanner />
           <BackendBanner />
           {children}
