@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
+import { ThemeMenuItem, ThemeToggle } from "./ThemeToggle";
 import { Bell, ChevronDown, ChevronsLeft, ChevronsRight, KeyRound, LogOut, Menu, Search, X } from "lucide-react";
 import { SiteLogo, SiteName } from "./brand/SiteBrand";
 import { MagnivisionMark, MagnivisionWordmark } from "./brand/MagnivisionMark";
@@ -247,6 +248,7 @@ function UserMenu({
           >
             <KeyRound aria-hidden className="size-4 text-muted" /> My account
           </Link>
+          <ThemeMenuItem className="sm:hidden" />
           <button
             role="menuitem"
             type="button"
@@ -481,6 +483,7 @@ export function CommandCenterShell({
             <span className="flex-1 truncate">Search cameras, events, people</span>
             <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-800">Soon</span>
           </div>
+          <ThemeToggle className={`${GLASS} hidden sm:grid`} />
           {!inConsole && (
           <Link
             href="/events"
@@ -489,7 +492,7 @@ export function CommandCenterShell({
           >
             <Bell aria-hidden className="size-5" strokeWidth={1.8} />
             {criticalToday > 0 && (
-              <span className="absolute top-2.5 right-[11px] size-2 rounded-full bg-crit shadow-[0_0_0_2px_#fff]" />
+              <span className="absolute top-2.5 right-[11px] size-2 rounded-full bg-crit shadow-[0_0_0_2px_#fff] dark:shadow-[0_0_0_2px_#121218]" />
             )}
           </Link>
           )}

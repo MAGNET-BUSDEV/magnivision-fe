@@ -6,6 +6,7 @@ import { AuthProvider } from "@/auth/AuthProvider";
 import { SiteZoneGate } from "@/lib/SiteZoneGate";
 import { LiveProvider } from "@/live/LiveProvider";
 import { AuditNoticeToaster } from "@/features/system-log/AuditNoticeToaster";
+import { THEME_BOOT } from "@/lib/theme";
 import "./globals.css";
 
 // Plus Jakarta Sans for UI text; Geist Mono for IDs, times and figures.
@@ -32,6 +33,9 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" data-scroll-behavior="smooth" data-theme="light" className={`${jakarta.variable} ${geistMono.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+      </head>
       <body className="min-h-full bg-bg font-sans text-ink selection:bg-violet-200 selection:text-ink">
         <Providers>
           <AuthProvider>

@@ -59,6 +59,59 @@
   --off-bg: #eef0f3;
 }
 
+/* Dark theme (opt-in from the top bar): flat near-black canvas, solid panels with a hairline border,
+   vivid violet for actions. Same token names, so components switch without their own dark: classes. */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #09090d;
+  --surface: #121218;
+  --surface-2: #17171f;
+  --surface-3: #23232d;
+  --glass: #121218;
+  --glass-strong: #17171f;
+  --glass-line: rgba(255, 255, 255, 0.07);
+  --ink: #f4f4f7;
+  --ink-2: #b4b4c0;
+  --muted: #8a8a99;
+  --line: #23232d;
+  --line-soft: #17171f;
+  --grid: #1d1d26;
+  --axis: #2a2a35;
+  --accent: #6d4aff;
+  --accent-hover: #7b5cff;
+  --lime: #9b85ff;
+  --lime-2: #b9a8ff;
+  --lime-soft: rgba(109, 74, 255, 0.16);
+  --forest: #6d4aff;
+  --forest-dark: #262633;
+  --violet-50: rgba(255, 255, 255, 0.04);
+  --violet-100: rgba(109, 74, 255, 0.18);
+  --violet-200: rgba(109, 74, 255, 0.3);
+  --violet-700: #b9a8ff;
+  --violet-800: #c9bcff;
+  --side: #121218;
+  --side-ink: #f4f4f7;
+  --side-ink-2: #8a8a99;
+  --gold: #f59e0b;
+  --gold-ink: #fdba74;
+  --s1: #7b5cff;
+  --s2: #b9a8ff;
+  --s3: #f59e0b;
+  --s4: #60a5fa;
+  --good: #22c55e;
+  --good-bg: rgba(74, 222, 128, 0.14);
+  --good-ink: #4ade80;
+  --warn: #f59e0b;
+  --warn-bg: rgba(251, 146, 60, 0.14);
+  --crit: #ef4444;
+  --crit-bg: rgba(248, 113, 113, 0.14);
+  --crit-ink: #fca5a5;
+  --info: #60a5fa;
+  --info-bg: rgba(96, 165, 250, 0.14);
+  --off: #6b6b7a;
+  --off-bg: rgba(255, 255, 255, 0.07);
+}
+
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
@@ -214,4 +267,83 @@ html {
 }
 ::-webkit-scrollbar-thumb:hover {
   background: var(--muted);
+}
+
+/* ── Dark theme: the light design writes white surfaces as utilities (bg-white, bg-white/70 …).
+   These rules map them to dark panels only under data-theme="dark"; light mode is untouched. ── */
+[data-theme="dark"] body::before {
+  background: var(--bg);
+}
+[data-theme="dark"] .glass-bar {
+  background: rgba(18, 18, 24, 0.92);
+}
+[data-theme="dark"] .glass-card {
+  box-shadow: none;
+}
+[data-theme="dark"] .bg-white,
+[data-theme="dark"] .bg-white\/95,
+[data-theme="dark"] .bg-white\/\[0\.92\] {
+  background-color: var(--surface);
+}
+[data-theme="dark"] .bg-white\/80,
+[data-theme="dark"] .bg-white\/75,
+[data-theme="dark"] .bg-white\/70,
+[data-theme="dark"] .bg-white\/65,
+[data-theme="dark"] .bg-white\/60,
+[data-theme="dark"] .bg-white\/\[0\.72\],
+[data-theme="dark"] .bg-white\/\[0\.66\],
+[data-theme="dark"] .bg-white\/\[0\.65\],
+[data-theme="dark"] .bg-white\/\[0\.58\] {
+  background-color: var(--surface);
+  box-shadow: none;
+}
+[data-theme="dark"] .hover\:bg-white:hover,
+[data-theme="dark"] .group:hover .group-hover\:bg-white {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+[data-theme="dark"] .border-white\/80,
+[data-theme="dark"] .border-white\/90 {
+  border-color: var(--glass-line);
+}
+/* Solid dark chips (avatars, selected segments, primary dark buttons) stay dark, not inverted. */
+[data-theme="dark"] .bg-ink,
+[data-theme="dark"] .bg-\[\#1b1a2e\] {
+  background-color: #262633;
+}
+[data-theme="dark"] .bg-ink\/70,
+[data-theme="dark"] .bg-ink\/\[0\.85\] {
+  background-color: rgba(0, 0, 0, 0.7);
+}
+/* Violet text and links get a lighter tint so they stay readable on near-black. */
+[data-theme="dark"] .text-forest,
+[data-theme="dark"] .text-accent,
+[data-theme="dark"] .hover\:text-forest:hover,
+[data-theme="dark"] .file\:text-forest::file-selector-button {
+  color: #9b85ff;
+}
+[data-theme="dark"] .text-\[\#4A3896\] { color: #c9bcff; }
+[data-theme="dark"] .text-\[\#1d4fb8\] { color: #93c5fd; }
+[data-theme="dark"] .text-\[\#8F1F17\],
+[data-theme="dark"] .text-\[\#7a160e\] { color: #fca5a5; }
+[data-theme="dark"] .text-\[\#3b3d52\] { color: var(--ink-2); }
+[data-theme="dark"] .bg-\[\#ECE8FB\] { background-color: rgba(109, 74, 255, 0.18); }
+[data-theme="dark"] .bg-\[\#FFF8EE\] { background-color: rgba(251, 146, 60, 0.1); }
+[data-theme="dark"] .bg-\[\#FFF3F2\],
+[data-theme="dark"] .bg-\[\#FDECEA\] { background-color: rgba(248, 113, 113, 0.12); }
+[data-theme="dark"] .bg-\[\#EEF0F5\],
+[data-theme="dark"] .bg-\[\#F1F2F6\],
+[data-theme="dark"] .bg-\[\#f4f4f8\],
+[data-theme="dark"] .bg-\[\#eef0f7\] { background-color: var(--surface-2); }
+[data-theme="dark"] .bg-\[\#e1e3ee\] { background-color: var(--surface-3); }
+[data-theme="dark"] .border-\[\#f4c7c1\],
+[data-theme="dark"] .border-\[\#F3B4AE\] { border-color: rgba(248, 113, 113, 0.4); }
+/* Active menu item: a raised dark block instead of a violet pill; violet stays for actions. */
+[data-theme="dark"] aside a[aria-current="page"] {
+  background-color: #23232d;
+  box-shadow: none;
+  color: #ffffff;
+}
+[data-theme="dark"] .text-violet-100,
+[data-theme="dark"] .text-violet-200 {
+  color: #c9bcff;
 }
