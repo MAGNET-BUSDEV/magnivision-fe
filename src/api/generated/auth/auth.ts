@@ -160,7 +160,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     }
     /**
  * @summary Caddy's forward_auth asks this before it lets a WHEP call through to MediaMTX: 204 with a
-session or an API token, 401 (the global guard) without. No body.
+session or an API token allowed to access the camera in `X-Forwarded-Uri`, 403 if the user
+does not have access to that camera, 401 (the global guard) without auth. No body.
  */
 export const authCheck = (
     
@@ -232,7 +233,8 @@ export function useAuthCheck<TData = Awaited<ReturnType<typeof authCheck>>, TErr
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * @summary Caddy's forward_auth asks this before it lets a WHEP call through to MediaMTX: 204 with a
-session or an API token, 401 (the global guard) without. No body.
+session or an API token allowed to access the camera in `X-Forwarded-Uri`, 403 if the user
+does not have access to that camera, 401 (the global guard) without auth. No body.
  */
 
 export function useAuthCheck<TData = Awaited<ReturnType<typeof authCheck>>, TError = ApiErrorBody | ApiErrorBody | ApiErrorBody>(

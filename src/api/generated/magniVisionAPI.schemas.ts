@@ -101,26 +101,117 @@ export interface UpdateSiteSettingsDto {
   evidenceRetentionDays?: number;
 }
 
-export interface LoginDto {
-  username: string;
-  password: string;
-}
-
-export type Role = typeof Role[keyof typeof Role];
+export type LicenseStatus = typeof LicenseStatus[keyof typeof LicenseStatus];
 
 
 // eslint-disable-next-line @typescript-eslint/no-redeclare
-export const Role = {
-  SUPERADMIN: 'SUPERADMIN',
-  MANAGER: 'MANAGER',
-  USER: 'USER',
+export const LicenseStatus = {
+  ACTIVE: 'ACTIVE',
+  GRACE: 'GRACE',
+  EXPIRED: 'EXPIRED',
+  UNLICENSED: 'UNLICENSED',
+  INVALID: 'INVALID',
+  MACHINE_MISMATCH: 'MACHINE_MISMATCH',
+  CLOCK_TAMPERED: 'CLOCK_TAMPERED',
 } as const;
 
-export interface LoginUserDto {
-  role: Role;
-  id: string;
-  username: string;
-  name: string;
+export type LicenseMode = typeof LicenseMode[keyof typeof LicenseMode];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const LicenseMode = {
+  prod: 'prod',
+  dev: 'dev',
+} as const;
+
+export type LicenseType = typeof LicenseType[keyof typeof LicenseType];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const LicenseType = {
+  standard: 'standard',
+  trial: 'trial',
+} as const;
+
+export type LicenseUsageDtoUseCases = {[key: string]: number};
+
+export interface LicenseUsageDto {
+  cameras: number;
+  useCases: LicenseUsageDtoUseCases;
+}
+
+/**
+ * Use cases whose active count exceeds license quota
+ */
+export type LicenseOverQuotaDtoUseCases = {[key: string]: {
+  used: number;
+  quota: number;
+}};
+
+export interface LicenseOverQuotaDto {
+  /** Number of enabled cameras above license.maxCameras (0 if ok) */
+  cameras: number;
+  /** Camera IDs exceeding effectiveMaxUseCasesPerCamera */
+  perCamera: string[];
+  /** Use cases whose active count exceeds license quota */
+  useCases: LicenseOverQuotaDtoUseCases;
+}
+
+/**
+ * @nullable
+ */
+export type LicenseViewDtoType = LicenseType | null;
+
+export type LicenseViewDtoUseCases = {[key: string]: number};
+
+export interface LicenseViewDto {
+  status: LicenseStatus;
+  mode: LicenseMode;
+  /** True when status is ACTIVE or GRACE */
+  active: boolean;
+  /** True when running on an auto-synthesized development trial license */
+  devFallback: boolean;
+  clockTampered: boolean;
+  expiringSoon: boolean;
+  /** @nullable */
+  customer?: string | null;
+  /** @nullable */
+  type?: LicenseViewDtoType;
+  /** @nullable */
+  issuedAt?: string | null;
+  /** @nullable */
+  expiresAt?: string | null;
+  /** @nullable */
+  graceEndsAt?: string | null;
+  /** @nullable */
+  daysRemaining?: number | null;
+  maxCameras: number;
+  maxUseCasesPerCamera: number;
+  effectiveMaxUseCasesPerCamera: number;
+  useCases: LicenseViewDtoUseCases;
+  features: string[];
+  usage: LicenseUsageDto;
+  overQuota: LicenseOverQuotaDto;
+  warnings: string[];
+  /** @nullable */
+  reason?: string | null;
+  machineId?: string;
+  /** @nullable */
+  licenseId?: string | null;
+  /** @nullable */
+  kid?: string | null;
+  /** @nullable */
+  installedAt?: string | null;
+  /** @nullable */
+  installedBy?: string | null;
+}
+
+export interface InstallLicenseDto {
+  /**
+   * Signed mv1.<base64url(payload)>.<base64url(sig)> token
+   * @maxLength 65536
+   */
+  license: string;
 }
 
 export type ErrorCode = typeof ErrorCode[keyof typeof ErrorCode];
@@ -143,11 +234,17 @@ export const ErrorCode = {
   STALE_VERSION: 'STALE_VERSION',
   USERNAME_TAKEN: 'USERNAME_TAKEN',
   CAMERA_ID_TAKEN: 'CAMERA_ID_TAKEN',
+  CAMERA_GROUP_NAME_TAKEN: 'CAMERA_GROUP_NAME_TAKEN',
   WRONG_PASSWORD: 'WRONG_PASSWORD',
   LAST_SUPERADMIN: 'LAST_SUPERADMIN',
   CAMERA_HAS_DATA: 'CAMERA_HAS_DATA',
   USE_CASE_ALREADY_ATTACHED: 'USE_CASE_ALREADY_ATTACHED',
   MAX_USE_CASES_REACHED: 'MAX_USE_CASES_REACHED',
+  LICENSE_INVALID: 'LICENSE_INVALID',
+  LICENSE_INACTIVE: 'LICENSE_INACTIVE',
+  LICENSE_QUOTA_EXCEEDED: 'LICENSE_QUOTA_EXCEEDED',
+  LICENSE_USE_CASE_NOT_LICENSED: 'LICENSE_USE_CASE_NOT_LICENSED',
+  LICENSE_FEATURE_DISABLED: 'LICENSE_FEATURE_DISABLED',
   MODEL_IN_USE: 'MODEL_IN_USE',
   ACCOUNT_LOCKED: 'ACCOUNT_LOCKED',
   TOO_LARGE: 'TOO_LARGE',
@@ -166,6 +263,28 @@ export interface ApiErrorBody {
   code: ErrorCode;
   message: string;
   errors?: FieldError[];
+}
+
+export interface LoginDto {
+  username: string;
+  password: string;
+}
+
+export type Role = typeof Role[keyof typeof Role];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const Role = {
+  SUPERADMIN: 'SUPERADMIN',
+  MANAGER: 'MANAGER',
+  USER: 'USER',
+} as const;
+
+export interface LoginUserDto {
+  role: Role;
+  id: string;
+  username: string;
+  name: string;
 }
 
 export type ActorDtoType = typeof ActorDtoType[keyof typeof ActorDtoType];
@@ -354,6 +473,13 @@ export interface EventRowDto {
    * @nullable
    */
   evidence: EventRowDtoEvidence;
+  /** True when the currently logged-in user bookmarked this event */
+  bookmarked: boolean;
+  /**
+   * The currently logged-in user's personal bookmark note; null when not bookmarked or note is empty
+   * @nullable
+   */
+  bookmarkNote: string | null;
   id: string;
   useCase: string;
   type: string;
@@ -372,6 +498,7 @@ export interface UserDto {
   name: string;
   role: Role;
   active: boolean;
+  allCamerasAccess: boolean;
   createdAt: string;
 }
 
@@ -389,6 +516,8 @@ export interface CreateUserDto {
    */
   password: string;
   role: Role;
+  /** For USER role: when true (default), user can view all cameras; when false, scoped by camera-access assignments */
+  allCamerasAccess?: boolean;
 }
 
 export interface UpdateUserDto {
@@ -404,6 +533,25 @@ export interface UpdateUserDto {
    * @maxLength 72
    */
   password?: string;
+}
+
+export interface UserCameraAccessDto {
+  userId: string;
+  role: Role;
+  allCamerasAccess: boolean;
+  cameraIds: string[];
+  groupIds: string[];
+  /** Effective accessible camera ids (all cameras for SUPERADMIN/MANAGER or allCamerasAccess=true; else cameraIds) */
+  effectiveCameraIds: string[];
+}
+
+export interface UpdateUserCameraAccessDto {
+  /** When true, USER sees all cameras and all groups; when false, strictly limited to cameraIds and groupIds */
+  allCamerasAccess: boolean;
+  /** Complete list of directly allowed camera ids (Model B strict access when allCamerasAccess=false) */
+  cameraIds?: string[];
+  /** Complete list of visible camera group ids (when allCamerasAccess=false) */
+  groupIds?: string[];
 }
 
 export interface CreateApiTokenDto {
@@ -439,7 +587,41 @@ export interface ApiTokenDto {
   revokedAt: string | null;
 }
 
+export interface ScheduleWindowDto {
+  /** @pattern ^([01]\d|2[0-3]):[0-5]\d$ */
+  start: string;
+  /** @pattern ^([01]\d|2[0-3]):[0-5]\d$ */
+  end: string;
+}
+
+export interface InferenceScheduleDto {
+  enabled: boolean;
+  /**
+   * ISO weekdays: 1 (Monday) through 7 (Sunday)
+   * @minItems 1
+   * @maxItems 7
+   */
+  days: number[];
+  /**
+   * 1–4 active HH:MM time windows in SiteSettings.timeZone (end < start = overnight window)
+   * @minItems 1
+   * @maxItems 4
+   */
+  windows: ScheduleWindowDto[];
+}
+
+/**
+ * Active hours schedule in SiteSettings.timeZone; null = 24/7
+ * @nullable
+ */
+export type CameraUseCaseViewDtoSchedule = InferenceScheduleDto | null;
+
 export interface CameraUseCaseViewDto {
+  /**
+   * Active hours schedule in SiteSettings.timeZone; null = 24/7
+   * @nullable
+   */
+  schedule: CameraUseCaseViewDtoSchedule;
   id: string;
   useCase: string;
   enabled: boolean;
@@ -494,6 +676,8 @@ export interface CameraRecordingDto {
 export type CameraViewDtoLiveUrls = LiveUrlsDto | null;
 
 export interface CameraViewDto {
+  /** @nullable */
+  groupId: string | null;
   /** Attached use cases, sorted by useCase id */
   useCases: CameraUseCaseViewDto[];
   /**
@@ -503,7 +687,7 @@ export interface CameraViewDto {
   liveUrls: CameraViewDtoLiveUrls;
   sourceType?: SourceType;
   /**
-   * The MediaMTX path being recorded (zv_<id>, or zv_<id>_sub), derived from the recording settings. Null for FILE cameras or with recording off.
+   * The MediaMTX path being recorded (mv_<id>, or mv_<id>_sub), derived from the recording settings. Null for FILE cameras or with recording off.
    * @nullable
    */
   recordingPath?: string | null;
@@ -621,6 +805,12 @@ export interface RecordingDto {
  */
 export type AttachCameraUseCaseDtoSettings = { [key: string]: unknown };
 
+/**
+ * Optional active hours schedule; omit or null for 24/7
+ * @nullable
+ */
+export type AttachCameraUseCaseDtoSchedule = InferenceScheduleDto | null;
+
 export interface AttachCameraUseCaseDto {
   /** An assignable use case (not "system") */
   useCase: string;
@@ -635,6 +825,11 @@ export interface AttachCameraUseCaseDto {
   settings: AttachCameraUseCaseDtoSettings;
   /** @maxLength 500 */
   note?: string;
+  /**
+   * Optional active hours schedule; omit or null for 24/7
+   * @nullable
+   */
+  schedule?: AttachCameraUseCaseDtoSchedule;
 }
 
 export interface CreateCameraDto {
@@ -744,6 +939,12 @@ export interface UpdateCameraDto {
   mainStreamUrl?: string;
 }
 
+/**
+ * Active hours schedule in SiteSettings.timeZone. Pass null to reset to 24/7. Editable by MANAGER+.
+ * @nullable
+ */
+export type UpdateCameraUseCaseDtoSchedule = InferenceScheduleDto | null;
+
 export interface UpdateCameraUseCaseDto {
   enabled?: boolean;
   /**
@@ -752,6 +953,11 @@ export interface UpdateCameraUseCaseDto {
    * @maximum 30
    */
   targetFps?: number;
+  /**
+   * Active hours schedule in SiteSettings.timeZone. Pass null to reset to 24/7. Editable by MANAGER+.
+   * @nullable
+   */
+  schedule?: UpdateCameraUseCaseDtoSchedule;
 }
 
 export interface ConfigAuthorDto {
@@ -906,6 +1112,87 @@ export interface CameraOnlineDto {
   /** @nullable */
   status: CameraOnlineDtoStatus;
   online: boolean;
+}
+
+export interface CameraGroupDto {
+  id: string;
+  name: string;
+  /** @nullable */
+  description: string | null;
+  cameraIds: string[];
+  /** Assigned USER ids (included for MANAGER and SUPERADMIN) */
+  userIds?: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateCameraGroupDto {
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  name: string;
+  /**
+   * @maxLength 500
+   * @nullable
+   */
+  description?: string | null;
+  cameraIds?: string[];
+  userIds?: string[];
+}
+
+export interface UpdateCameraGroupDto {
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  name?: string;
+  /**
+   * @maxLength 500
+   * @nullable
+   */
+  description?: string | null;
+}
+
+export interface SetGroupCamerasDto {
+  /** Complete list of camera ids in this group. Cameras currently in another group are automatically moved. */
+  cameraIds: string[];
+}
+
+export interface SetGroupUsersDto {
+  /** Complete list of USER ids granted visibility of this group. */
+  userIds: string[];
+}
+
+export interface UpsertBookmarkDto {
+  /**
+   * Optional personal note for this bookmarked event. Pass null or empty string to clear.
+   * @maxLength 500
+   * @nullable
+   */
+  note?: string | null;
+}
+
+export interface EventBookmarkDto {
+  eventId: string;
+  /** @nullable */
+  note: string | null;
+  /** UTC ISO timestamp when bookmarked */
+  createdAt: string;
+}
+
+export interface BookmarkRowDto {
+  event: EventRowDto;
+  /** @nullable */
+  note: string | null;
+  /** UTC ISO timestamp when bookmarked */
+  bookmarkedAt: string;
+}
+
+export interface BookmarkPageDto {
+  rows: BookmarkRowDto[];
+  /** @nullable */
+  nextCursor: string | null;
 }
 
 export interface EvidenceDto {
@@ -1694,6 +1981,18 @@ to: string;
 types?: string;
 };
 
+export type BookmarksListParams = {
+/**
+ * Opaque `nextCursor` from the previous page
+ */
+cursor?: string;
+/**
+ * @minimum 1
+ * @maximum 200
+ */
+limit?: number;
+};
+
 export type ModelsUploadBody = {
   file: Blob;
   name?: string;
@@ -1850,6 +2149,10 @@ cursor?: string;
  * @maximum 500
  */
 limit?: number;
+/**
+ * When true, returns only events bookmarked by the currently logged-in user
+ */
+bookmarked?: boolean;
 };
 
 export type IntervalsListParams = {
@@ -1882,6 +2185,10 @@ cursor?: string;
  * @maximum 500
  */
 limit?: number;
+/**
+ * When true, returns only events bookmarked by the currently logged-in user
+ */
+bookmarked?: boolean;
 };
 
 export type ExportsEventsParams = {

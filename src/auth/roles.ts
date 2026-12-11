@@ -5,11 +5,11 @@ import {
   Camera,
   Settings,
   ClipboardList,
-  Building2,
-  AlertTriangle,
-  BadgeCheck,
-  Users,
-  SlidersHorizontal,
+  Activity,
+  Cpu,
+  Boxes,
+  ScrollText,
+  KeyRound,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -99,34 +99,19 @@ export const NAV_SECTIONS: NavSection[] = [
       },
     ],
   },
-];
-
-// Magnivision Console (Magnet staff only, SUPERADMIN): every client site, the ones that need help first.
-// One installation serves one site today, so the console lists this site until `GET /sites` exists (BE-REQUESTS #10).
-export const CONSOLE_SECTIONS: NavSection[] = [
   {
-    title: 'Partners',
+    // Superadmin: the Magnet technician on this client's server. Same menu as a manager, plus the tools to check
+    // and repair the system. These pages also stay reachable as tabs under AI setup and Settings.
+    title: 'System',
     items: [
-      { href: '/console', label: 'Overview', sub: 'Client sites that need help first', Icon: LayoutDashboard, minRole: 'SUPERADMIN' },
-      { href: '/console/clients', label: 'Clients', sub: 'Every client site', Icon: Building2, minRole: 'SUPERADMIN' },
-      { href: '/console/incidents', label: 'Incidents', sub: 'Problems across clients', Icon: AlertTriangle, minRole: 'SUPERADMIN' },
-    ],
-  },
-  {
-    title: 'Business',
-    items: [{ href: '/console/licences', label: 'Licences & usage', sub: 'Use cases and quotas per client', Icon: BadgeCheck, minRole: 'SUPERADMIN' }],
-  },
-  {
-    title: 'Magnet',
-    items: [
-      { href: '/console/team', label: 'Magnet team', sub: 'Coming soon', Icon: Users, minRole: 'SUPERADMIN', soon: true },
-      { href: '/console/settings', label: 'Settings', sub: 'Console settings · coming soon', Icon: SlidersHorizontal, minRole: 'SUPERADMIN', soon: true },
+      { href: '/config/camera-health', label: 'Health & streams', sub: 'Cameras, streams and restarts', Icon: Activity, minRole: 'SUPERADMIN' },
+      { href: '/config/usecases', label: 'Use cases', sub: 'Create use cases and their settings', Icon: Boxes, minRole: 'SUPERADMIN' },
+      { href: '/config/models', label: 'AI models', sub: 'Models the engine runs', Icon: Cpu, minRole: 'SUPERADMIN' },
+      { href: '/system-log/system-events', label: 'System log', sub: 'Engine, camera and login history', Icon: ScrollText, minRole: 'SUPERADMIN', match: ['/system-log'] },
+      { href: '/config/api-tokens', label: 'API tokens', sub: 'Tokens for other systems', Icon: KeyRound, minRole: 'SUPERADMIN' },
     ],
   },
 ];
-
-/** Whether a path belongs to the Magnivision Console (not to a client site). */
-export const isConsolePath = (path: string | null | undefined) => path === '/console' || !!path?.startsWith('/console/');
 
 export function visibleNav(sections: NavSection[], role: Role): NavSection[] {
   return sections
@@ -139,7 +124,19 @@ export function visibleNav(sections: NavSection[], role: Role): NavSection[] {
 
 // Whether a nav item is the current page: `/` only on itself, others on their own prefix or any `match` prefix.
 export function isNavActive(item: Pick<NavItem, 'href' | 'match'>, path: string): boolean {
-  if (item.href === '/' || item.href === '/console') return path === item.href;
+  if (item.href === '/') return path === item.href;
   const prefixes = item.match ?? [item.href];
   return prefixes.some((p) => path === p || path.startsWith(`${p}/`) || path.startsWith(`${p}?`));
+}
+
+/**
+ * The one menu item to light for a path. A page that sits both in a group (AI setup, Settings) and in the
+ * superadmin System group lights the item whose own address matches, so only one item is ever active.
+ */
+export function activeNavHref(sections: NavSection[], path: string): string | null {
+  const items = sections.flatMap((s) => s.items);
+  const own = items.find((i) => i.href !== '/' && (path === i.href || path.startsWith(`${i.href}/`)));
+  if (own) return own.href;
+  // Otherwise the last group that claims the path: System comes after Manage, so it wins for a superadmin.
+  return [...items].reverse().find((i) => isNavActive(i, path))?.href ?? null;
 }

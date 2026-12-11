@@ -26,7 +26,9 @@ import type {
 import type {
   ApiErrorBody,
   CreateUserDto,
+  UpdateUserCameraAccessDto,
   UpdateUserDto,
+  UserCameraAccessDto,
   UserDto
 } from '../magniVisionAPI.schemas';
 
@@ -235,6 +237,149 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
 
       const mutationOptions = getUsersUpdateMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    export const usersGetCameraAccess = (
+    id: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<UserCameraAccessDto>(
+      {url: `/api/v1/users/${id}/camera-access`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getUsersGetCameraAccessQueryKey = (id?: string,) => {
+    return [
+    `/api/v1/users/${id}/camera-access`
+    ] as const;
+    }
+
+    
+export const getUsersGetCameraAccessQueryOptions = <TData = Awaited<ReturnType<typeof usersGetCameraAccess>>, TError = ApiErrorBody | ApiErrorBody | ApiErrorBody | ApiErrorBody | ApiErrorBody>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersGetCameraAccess>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersGetCameraAccessQueryKey(id);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersGetCameraAccess>>> = ({ signal }) => usersGetCameraAccess(id, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof usersGetCameraAccess>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type UsersGetCameraAccessQueryResult = NonNullable<Awaited<ReturnType<typeof usersGetCameraAccess>>>
+export type UsersGetCameraAccessQueryError = ApiErrorBody | ApiErrorBody | ApiErrorBody | ApiErrorBody | ApiErrorBody
+
+
+export function useUsersGetCameraAccess<TData = Awaited<ReturnType<typeof usersGetCameraAccess>>, TError = ApiErrorBody | ApiErrorBody | ApiErrorBody | ApiErrorBody | ApiErrorBody>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersGetCameraAccess>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersGetCameraAccess>>,
+          TError,
+          Awaited<ReturnType<typeof usersGetCameraAccess>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useUsersGetCameraAccess<TData = Awaited<ReturnType<typeof usersGetCameraAccess>>, TError = ApiErrorBody | ApiErrorBody | ApiErrorBody | ApiErrorBody | ApiErrorBody>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersGetCameraAccess>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersGetCameraAccess>>,
+          TError,
+          Awaited<ReturnType<typeof usersGetCameraAccess>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useUsersGetCameraAccess<TData = Awaited<ReturnType<typeof usersGetCameraAccess>>, TError = ApiErrorBody | ApiErrorBody | ApiErrorBody | ApiErrorBody | ApiErrorBody>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersGetCameraAccess>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useUsersGetCameraAccess<TData = Awaited<ReturnType<typeof usersGetCameraAccess>>, TError = ApiErrorBody | ApiErrorBody | ApiErrorBody | ApiErrorBody | ApiErrorBody>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersGetCameraAccess>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getUsersGetCameraAccessQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+export const usersSetCameraAccess = (
+    id: string,
+    updateUserCameraAccessDto: UpdateUserCameraAccessDto,
+ options?: SecondParameter<typeof apiFetch>,) => {
+      
+      
+      return apiFetch<UserCameraAccessDto>(
+      {url: `/api/v1/users/${id}/camera-access`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: updateUserCameraAccessDto
+    },
+      options);
+    }
+  
+
+
+export const getUsersSetCameraAccessMutationOptions = <TError = ApiErrorBody | ApiErrorBody | ApiErrorBody | ApiErrorBody | ApiErrorBody,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersSetCameraAccess>>, TError,{id: string;data: UpdateUserCameraAccessDto}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof usersSetCameraAccess>>, TError,{id: string;data: UpdateUserCameraAccessDto}, TContext> => {
+
+const mutationKey = ['usersSetCameraAccess'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof usersSetCameraAccess>>, {id: string;data: UpdateUserCameraAccessDto}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  usersSetCameraAccess(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UsersSetCameraAccessMutationResult = NonNullable<Awaited<ReturnType<typeof usersSetCameraAccess>>>
+    export type UsersSetCameraAccessMutationBody = UpdateUserCameraAccessDto
+    export type UsersSetCameraAccessMutationError = ApiErrorBody | ApiErrorBody | ApiErrorBody | ApiErrorBody | ApiErrorBody
+
+    export const useUsersSetCameraAccess = <TError = ApiErrorBody | ApiErrorBody | ApiErrorBody | ApiErrorBody | ApiErrorBody,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersSetCameraAccess>>, TError,{id: string;data: UpdateUserCameraAccessDto}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof usersSetCameraAccess>>,
+        TError,
+        {id: string;data: UpdateUserCameraAccessDto},
+        TContext
+      > => {
+
+      const mutationOptions = getUsersSetCameraAccessMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

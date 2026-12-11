@@ -11,6 +11,7 @@ import { useCamerasList } from "@/api/generated/cameras/cameras";
 import { BTN_PRIMARY, BTN_SECONDARY, GLASS_SURFACE, PageHeader, Segmented, SeverityBadge } from "@/components/ui";
 import { CsvLink } from "@/components/CsvLink";
 import { EvidenceButton } from "@/components/EvidenceButton";
+import { BookmarkButton } from "@/features/bookmarks/BookmarkButton";
 import { fmtLocalTime, localDayRange, siteZoneLabel } from "@/lib/time";
 import { fmtNum } from "@/lib/util";
 import { useToday } from "@/lib/useToday";
@@ -369,6 +370,10 @@ function EventDetail({ event: e, usecaseLabel, date }: { event: EventRowDto; use
       <div className="flex items-center gap-2.5">
         <EvidenceButton snapshotUrl={e.snapshotUrl} clipUrl={e.clipUrl} eventId={e.id} evidence={e.evidence} title={`${cam} · ${date} ${fmtLocalTime(e.time)} ${siteZoneLabel()}`} />
         <span className="text-sm font-bold text-ink-2">Photo and clip evidence</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <BookmarkButton eventId={e.id} bookmarked={Boolean(e.bookmarked)} variant="button" />
+        <span className="text-sm text-muted">Only you see your bookmarks.</span>
       </div>
       <details className="group text-sm">
         <summary className="cursor-pointer list-none text-[15px] font-extrabold text-ink">

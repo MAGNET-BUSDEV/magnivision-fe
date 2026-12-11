@@ -27,4 +27,9 @@ describe('proxy middleware', () => {
     expect(resLogin.status).toBe(200);
     expect(resLogin.headers.get('location')).toBeNull();
   });
+
+  it('accepts the v0.9+ mv_session cookie', () => {
+    const req = new NextRequest('http://localhost:3000/rides', { headers: { cookie: 'mv_session=valid-session-token' } });
+    expect(proxy(req).status).toBe(200);
+  });
 });

@@ -12,6 +12,7 @@ import { useMe } from "@/auth/AuthProvider";
 import { roleAtLeast } from "@/auth/roles";
 import { GLASS_SURFACE, PageHeader } from "@/components/ui";
 import { EvidenceButton } from "@/components/EvidenceButton";
+import { BookmarkButton } from "@/features/bookmarks/BookmarkButton";
 import { LivePausedBadge } from "@/components/LivePausedBadge";
 import { firstConfigError } from "@/lib/camera-usecases";
 import { fmtLocalTime, localDayRange, localHour, siteZoneLabel } from "@/lib/time";
@@ -19,6 +20,7 @@ import { useToday } from "@/lib/useToday";
 import { useNow } from "@/lib/useNow";
 import { fmtNum } from "@/lib/util";
 import { describeEvent, groupByHour, isAlert } from "./activity";
+import { SystemHealthStrip } from "./SystemHealthStrip";
 
 const PAGE = 50;
 const MAX_ROWS = 200;
@@ -162,6 +164,8 @@ export function ActivityOverview({ date: picked }: { date?: string }) {
           </button>
         )}
       </PageHeader>
+
+      {me?.role === "SUPERADMIN" && <SystemHealthStrip />}
 
       {isToday && (
         <section aria-labelledby="needs-h" className={`${GLASS_SURFACE} mb-5 rounded-3xl p-4 sm:p-[22px]`}>
@@ -313,7 +317,7 @@ function ActivityRow({ e, date }: { e: EventRowDto; date: string }) {
   const evTitle = `${cam} · ${date} ${fmtLocalTime(e.time)} ${siteZoneLabel()}`;
   const hasEvidence = Boolean(e.snapshotUrl || e.clipUrl);
   return (
-    <li className="grid grid-cols-[48px_12px_minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-accent/[0.04] sm:grid-cols-[56px_12px_minmax(0,1fr)_96px_44px] sm:gap-3.5">
+    <li className="grid grid-cols-[48px_12px_minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-accent/[0.04] sm:grid-cols-[56px_12px_minmax(0,1fr)_96px_80px] sm:gap-3.5">
       <span className="font-mono text-[13px] text-muted sm:text-sm">{hm(e.time)}</span>
       <span aria-hidden className={`size-3 rounded-full ${LEVEL[lv].dot}`} />
       <span className="flex min-w-0 flex-col">
@@ -325,8 +329,9 @@ function ActivityRow({ e, date }: { e: EventRowDto; date: string }) {
         </span>
       </span>
       <span className={`hidden text-right text-[13px] font-extrabold sm:block ${LEVEL[lv].ink}`}>{problem ? LEVEL[lv].label : ""}</span>
-      <span className="flex justify-end">
+      <span className="flex items-center justify-end gap-1">
         {hasEvidence && <EvidenceButton snapshotUrl={e.snapshotUrl} clipUrl={e.clipUrl} eventId={e.id} evidence={e.evidence} title={evTitle} variant="icon" />}
+        <BookmarkButton eventId={e.id} bookmarked={Boolean(e.bookmarked)} />
       </span>
     </li>
   );

@@ -335,6 +335,128 @@
         ]
       }
     },
+    "/api/v1/license": {
+      "get": {
+        "operationId": "licenseGet",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session or token (UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role is too low (FORBIDDEN, ROLE_REQUIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "500 INTERNAL or 503 UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Active license status, quotas, live usage, and over-quota warnings. MANAGER+ also sees machineId.",
+        "tags": [
+          "License"
+        ]
+      },
+      "put": {
+        "operationId": "licenseInstall",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstallLicenseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "LICENSE_INVALID: signature, machineId, schema or expiry check failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session or token (UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role is too low (FORBIDDEN, ROLE_REQUIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "500 INTERNAL or 503 UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Verifies and atomically installs a signed offline license token. MANAGER or SUPERADMIN.",
+        "tags": [
+          "License"
+        ]
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "operationId": "authLogin",
@@ -501,7 +623,7 @@
             }
           }
         },
-        "summary": "Caddy's forward_auth asks this before it lets a WHEP call through to MediaMTX: 204 with a\nsession or an API token, 401 (the global guard) without. No body.",
+        "summary": "Caddy's forward_auth asks this before it lets a WHEP call through to MediaMTX: 204 with a\nsession or an API token allowed to access the camera in `X-Forwarded-Uri`, 403 if the user\ndoes not have access to that camera, 401 (the global guard) without auth. No body.",
         "tags": [
           "Auth"
         ]
@@ -1550,6 +1672,174 @@
           },
           "409": {
             "description": "The last active superadmin cannot be removed (LAST_SUPERADMIN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "500 INTERNAL or 503 UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/api/v1/users/{id}/camera-access": {
+      "get": {
+        "operationId": "usersGetCameraAccess",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserCameraAccessDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (VALIDATION_FAILED, SETTINGS_INVALID, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session or token (UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role is too low (FORBIDDEN, ROLE_REQUIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such resource (NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "500 INTERNAL or 503 UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Users"
+        ]
+      },
+      "put": {
+        "operationId": "usersSetCameraAccess",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUserCameraAccessDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserCameraAccessDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (VALIDATION_FAILED, SETTINGS_INVALID, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session or token (UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role is too low (FORBIDDEN, ROLE_REQUIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such resource (NOT_FOUND)",
             "content": {
               "application/json": {
                 "schema": {
@@ -3244,6 +3534,733 @@
         ]
       }
     },
+    "/api/v1/camera-groups": {
+      "get": {
+        "operationId": "cameraGroupsList",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CameraGroupDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session or token (UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role is too low (FORBIDDEN, ROLE_REQUIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "500 INTERNAL or 503 UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CameraGroups"
+        ]
+      },
+      "post": {
+        "operationId": "cameraGroupsCreate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCameraGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CameraGroupDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (VALIDATION_FAILED, SETTINGS_INVALID, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session or token (UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role is too low (FORBIDDEN, ROLE_REQUIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Group name already exists (CAMERA_GROUP_NAME_TAKEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "500 INTERNAL or 503 UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CameraGroups"
+        ]
+      }
+    },
+    "/api/v1/camera-groups/{id}": {
+      "patch": {
+        "operationId": "cameraGroupsUpdate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCameraGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CameraGroupDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (VALIDATION_FAILED, SETTINGS_INVALID, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session or token (UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role is too low (FORBIDDEN, ROLE_REQUIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such resource (NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Group name already exists (CAMERA_GROUP_NAME_TAKEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "500 INTERNAL or 503 UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CameraGroups"
+        ]
+      },
+      "delete": {
+        "operationId": "cameraGroupsRemove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "The request is invalid (VALIDATION_FAILED, SETTINGS_INVALID, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session or token (UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role is too low (FORBIDDEN, ROLE_REQUIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such resource (NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "500 INTERNAL or 503 UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CameraGroups"
+        ]
+      }
+    },
+    "/api/v1/camera-groups/{id}/cameras": {
+      "put": {
+        "operationId": "cameraGroupsSetCameras",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetGroupCamerasDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CameraGroupDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (VALIDATION_FAILED, SETTINGS_INVALID, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session or token (UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role is too low (FORBIDDEN, ROLE_REQUIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such resource (NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "500 INTERNAL or 503 UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CameraGroups"
+        ]
+      }
+    },
+    "/api/v1/camera-groups/{id}/users": {
+      "put": {
+        "operationId": "cameraGroupsSetUsers",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetGroupUsersDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CameraGroupDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (VALIDATION_FAILED, SETTINGS_INVALID, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session or token (UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role is too low (FORBIDDEN, ROLE_REQUIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such resource (NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "500 INTERNAL or 503 UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CameraGroups"
+        ]
+      }
+    },
+    "/api/v1/events/{id}/bookmark": {
+      "put": {
+        "operationId": "bookmarksUpsert",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertBookmarkDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventBookmarkDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (VALIDATION_FAILED, SETTINGS_INVALID, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session or token (UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role is too low (FORBIDDEN, ROLE_REQUIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such resource (NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "500 INTERNAL or 503 UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Bookmarks"
+        ]
+      },
+      "delete": {
+        "operationId": "bookmarksRemove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "The request is invalid (VALIDATION_FAILED, SETTINGS_INVALID, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session or token (UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role is too low (FORBIDDEN, ROLE_REQUIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such resource (NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "500 INTERNAL or 503 UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Bookmarks"
+        ]
+      }
+    },
+    "/api/v1/bookmarks": {
+      "get": {
+        "operationId": "bookmarksList",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque `nextCursor` from the previous page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookmarkPageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid (VALIDATION_FAILED, SETTINGS_INVALID, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session or token (UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role is too low (FORBIDDEN, ROLE_REQUIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "500 INTERNAL or 503 UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Bookmarks"
+        ]
+      }
+    },
     "/api/v1/events/{id}/evidence": {
       "post": {
         "operationId": "evidenceKeep",
@@ -4633,6 +5650,15 @@
               "default": 100,
               "type": "number"
             }
+          },
+          {
+            "name": "bookmarked",
+            "required": false,
+            "in": "query",
+            "description": "When true, returns only events bookmarked by the currently logged-in user",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -4761,6 +5787,15 @@
               "maximum": 500,
               "default": 100,
               "type": "number"
+            }
+          },
+          {
+            "name": "bookmarked",
+            "required": false,
+            "in": "query",
+            "description": "When true, returns only events bookmarked by the currently logged-in user",
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -6184,14 +7219,14 @@
   "servers": [],
   "components": {
     "securitySchemes": {
-      "zoo_session": {
+      "mv_session": {
         "type": "apiKey",
         "in": "cookie",
-        "name": "zoo_session"
+        "name": "mv_session"
       },
       "bearer": {
         "scheme": "bearer",
-        "bearerFormat": "zv_ API token",
+        "bearerFormat": "mv_ API token",
         "type": "http"
       }
     },
@@ -6329,54 +7364,235 @@
           }
         }
       },
-      "LoginDto": {
+      "LicenseStatus": {
+        "type": "string",
+        "enum": [
+          "ACTIVE",
+          "GRACE",
+          "EXPIRED",
+          "UNLICENSED",
+          "INVALID",
+          "MACHINE_MISMATCH",
+          "CLOCK_TAMPERED"
+        ]
+      },
+      "LicenseMode": {
+        "type": "string",
+        "enum": [
+          "prod",
+          "dev"
+        ]
+      },
+      "LicenseType": {
+        "type": "string",
+        "enum": [
+          "standard",
+          "trial"
+        ]
+      },
+      "LicenseUsageDto": {
         "type": "object",
         "properties": {
-          "username": {
-            "type": "string"
+          "cameras": {
+            "type": "number"
           },
-          "password": {
-            "type": "string"
+          "useCases": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
           }
         },
         "required": [
-          "username",
-          "password"
+          "cameras",
+          "useCases"
         ]
       },
-      "Role": {
-        "type": "string",
-        "enum": [
-          "SUPERADMIN",
-          "MANAGER",
-          "USER"
-        ]
-      },
-      "LoginUserDto": {
+      "LicenseOverQuotaDto": {
         "type": "object",
         "properties": {
-          "role": {
+          "cameras": {
+            "type": "number",
+            "description": "Number of enabled cameras above license.maxCameras (0 if ok)"
+          },
+          "perCamera": {
+            "description": "Camera IDs exceeding effectiveMaxUseCasesPerCamera",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "useCases": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "used": {
+                  "type": "number"
+                },
+                "quota": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "used",
+                "quota"
+              ]
+            },
+            "description": "Use cases whose active count exceeds license quota"
+          }
+        },
+        "required": [
+          "cameras",
+          "perCamera",
+          "useCases"
+        ]
+      },
+      "LicenseViewDto": {
+        "type": "object",
+        "properties": {
+          "status": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/Role"
+                "$ref": "#/components/schemas/LicenseStatus"
               }
             ]
           },
-          "id": {
+          "mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LicenseMode"
+              }
+            ]
+          },
+          "active": {
+            "type": "boolean",
+            "description": "True when status is ACTIVE or GRACE"
+          },
+          "devFallback": {
+            "type": "boolean",
+            "description": "True when running on an auto-synthesized development trial license"
+          },
+          "clockTampered": {
+            "type": "boolean"
+          },
+          "expiringSoon": {
+            "type": "boolean"
+          },
+          "customer": {
+            "type": "string",
+            "nullable": true
+          },
+          "type": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LicenseType"
+              }
+            ]
+          },
+          "issuedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "expiresAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "graceEndsAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "daysRemaining": {
+            "type": "number",
+            "nullable": true
+          },
+          "maxCameras": {
+            "type": "number"
+          },
+          "maxUseCasesPerCamera": {
+            "type": "number"
+          },
+          "effectiveMaxUseCasesPerCamera": {
+            "type": "number"
+          },
+          "useCases": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "usage": {
+            "$ref": "#/components/schemas/LicenseUsageDto"
+          },
+          "overQuota": {
+            "$ref": "#/components/schemas/LicenseOverQuotaDto"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "machineId": {
             "type": "string"
           },
-          "username": {
-            "type": "string"
+          "licenseId": {
+            "type": "string",
+            "nullable": true
           },
-          "name": {
-            "type": "string"
+          "kid": {
+            "type": "string",
+            "nullable": true
+          },
+          "installedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "installedBy": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
-          "role",
-          "id",
-          "username",
-          "name"
+          "status",
+          "mode",
+          "active",
+          "devFallback",
+          "clockTampered",
+          "expiringSoon",
+          "maxCameras",
+          "maxUseCasesPerCamera",
+          "effectiveMaxUseCasesPerCamera",
+          "useCases",
+          "features",
+          "usage",
+          "overQuota",
+          "warnings"
+        ]
+      },
+      "InstallLicenseDto": {
+        "type": "object",
+        "properties": {
+          "license": {
+            "type": "string",
+            "maxLength": 65536,
+            "description": "Signed mv1.<base64url(payload)>.<base64url(sig)> token",
+            "example": "mv1.eyJzY2hlbWFWZXJzaW9uIjoxLC4uLn0.c2lnbmF0dXJl"
+          }
+        },
+        "required": [
+          "license"
         ]
       },
       "ErrorCode": {
@@ -6397,11 +7613,17 @@
           "STALE_VERSION",
           "USERNAME_TAKEN",
           "CAMERA_ID_TAKEN",
+          "CAMERA_GROUP_NAME_TAKEN",
           "WRONG_PASSWORD",
           "LAST_SUPERADMIN",
           "CAMERA_HAS_DATA",
           "USE_CASE_ALREADY_ATTACHED",
           "MAX_USE_CASES_REACHED",
+          "LICENSE_INVALID",
+          "LICENSE_INACTIVE",
+          "LICENSE_QUOTA_EXCEEDED",
+          "LICENSE_USE_CASE_NOT_LICENSED",
+          "LICENSE_FEATURE_DISABLED",
           "MODEL_IN_USE",
           "ACCOUNT_LOCKED",
           "TOO_LARGE",
@@ -6453,6 +7675,56 @@
           "statusCode",
           "code",
           "message"
+        ]
+      },
+      "LoginDto": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ]
+      },
+      "Role": {
+        "type": "string",
+        "enum": [
+          "SUPERADMIN",
+          "MANAGER",
+          "USER"
+        ]
+      },
+      "LoginUserDto": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Role"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "id",
+          "username",
+          "name"
         ]
       },
       "ActorDto": {
@@ -6761,6 +8033,15 @@
               }
             ]
           },
+          "bookmarked": {
+            "type": "boolean",
+            "description": "True when the currently logged-in user bookmarked this event"
+          },
+          "bookmarkNote": {
+            "type": "string",
+            "nullable": true,
+            "description": "The currently logged-in user's personal bookmark note; null when not bookmarked or note is empty"
+          },
           "id": {
             "type": "string"
           },
@@ -6781,6 +8062,8 @@
           "snapshotUrl",
           "clipUrl",
           "evidence",
+          "bookmarked",
+          "bookmarkNote",
           "id",
           "useCase",
           "type"
@@ -6828,6 +8111,9 @@
           "active": {
             "type": "boolean"
           },
+          "allCamerasAccess": {
+            "type": "boolean"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -6839,6 +8125,7 @@
           "name",
           "role",
           "active",
+          "allCamerasAccess",
           "createdAt"
         ]
       },
@@ -6865,6 +8152,11 @@
                 "$ref": "#/components/schemas/Role"
               }
             ]
+          },
+          "allCamerasAccess": {
+            "type": "boolean",
+            "default": true,
+            "description": "For USER role: when true (default), user can view all cameras; when false, scoped by camera-access assignments"
           }
         },
         "required": [
@@ -6898,6 +8190,80 @@
             "maxLength": 72
           }
         }
+      },
+      "UserCameraAccessDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Role"
+              }
+            ]
+          },
+          "allCamerasAccess": {
+            "type": "boolean"
+          },
+          "cameraIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "groupIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "effectiveCameraIds": {
+            "description": "Effective accessible camera ids (all cameras for SUPERADMIN/MANAGER or allCamerasAccess=true; else cameraIds)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "userId",
+          "role",
+          "allCamerasAccess",
+          "cameraIds",
+          "groupIds",
+          "effectiveCameraIds"
+        ]
+      },
+      "UpdateUserCameraAccessDto": {
+        "type": "object",
+        "properties": {
+          "allCamerasAccess": {
+            "type": "boolean",
+            "description": "When true, USER sees all cameras and all groups; when false, strictly limited to cameraIds and groupIds"
+          },
+          "cameraIds": {
+            "uniqueItems": true,
+            "description": "Complete list of directly allowed camera ids (Model B strict access when allCamerasAccess=false)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "groupIds": {
+            "uniqueItems": true,
+            "description": "Complete list of visible camera group ids (when allCamerasAccess=false)",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "allCamerasAccess"
+        ]
       },
       "CreateApiTokenDto": {
         "type": "object",
@@ -7006,9 +8372,82 @@
           "revokedAt"
         ]
       },
+      "ScheduleWindowDto": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "example": "08:00",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "end": {
+            "type": "string",
+            "example": "22:00",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ]
+      },
+      "InferenceScheduleDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "days": {
+            "uniqueItems": true,
+            "minItems": 1,
+            "maxItems": 7,
+            "example": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "description": "ISO weekdays: 1 (Monday) through 7 (Sunday)",
+            "type": "array",
+            "items": {
+              "type": "number",
+              "maximum": 7,
+              "minimum": 1
+            }
+          },
+          "windows": {
+            "minItems": 1,
+            "maxItems": 4,
+            "description": "1–4 active HH:MM time windows in SiteSettings.timeZone (end < start = overnight window)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleWindowDto"
+            }
+          }
+        },
+        "required": [
+          "enabled",
+          "days",
+          "windows"
+        ]
+      },
       "CameraUseCaseViewDto": {
         "type": "object",
         "properties": {
+          "schedule": {
+            "nullable": true,
+            "description": "Active hours schedule in SiteSettings.timeZone; null = 24/7",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InferenceScheduleDto"
+              }
+            ]
+          },
           "id": {
             "type": "string"
           },
@@ -7034,6 +8473,7 @@
           }
         },
         "required": [
+          "schedule",
           "id",
           "useCase",
           "enabled",
@@ -7049,7 +8489,7 @@
           "main": {
             "type": "string",
             "description": "WHEP URL of the main stream, behind Caddy and a session.",
-            "example": "/media/webrtc/zv_gate/whep"
+            "example": "/media/webrtc/mv_gate/whep"
           },
           "sub": {
             "type": "string",
@@ -7117,6 +8557,10 @@
       "CameraViewDto": {
         "type": "object",
         "properties": {
+          "groupId": {
+            "type": "string",
+            "nullable": true
+          },
           "useCases": {
             "description": "Attached use cases, sorted by useCase id",
             "type": "array",
@@ -7144,7 +8588,7 @@
           "recordingPath": {
             "type": "string",
             "nullable": true,
-            "description": "The MediaMTX path being recorded (zv_<id>, or zv_<id>_sub), derived from the recording settings. Null for FILE cameras or with recording off."
+            "description": "The MediaMTX path being recorded (mv_<id>, or mv_<id>_sub), derived from the recording settings. Null for FILE cameras or with recording off."
           },
           "inferenceStream": {
             "allOf": [
@@ -7199,6 +8643,7 @@
           }
         },
         "required": [
+          "groupId",
           "useCases",
           "liveUrls",
           "id",
@@ -7212,7 +8657,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "example": "zv_gate"
+            "example": "mv_gate"
           },
           "stream": {
             "allOf": [
@@ -7382,6 +8827,16 @@
           "note": {
             "type": "string",
             "maxLength": 500
+          },
+          "schedule": {
+            "nullable": true,
+            "description": "Optional active hours schedule; omit or null for 24/7",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InferenceScheduleDto"
+              }
+            ]
           }
         },
         "required": [
@@ -7564,6 +9019,16 @@
             "minimum": 1,
             "maximum": 30,
             "description": "Target inference FPS for this use case. SUPERADMIN only."
+          },
+          "schedule": {
+            "nullable": true,
+            "description": "Active hours schedule in SiteSettings.timeZone. Pass null to reset to 24/7. Editable by MANAGER+.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InferenceScheduleDto"
+              }
+            ]
           }
         }
       },
@@ -7884,6 +9349,203 @@
         "required": [
           "status",
           "online"
+        ]
+      },
+      "CameraGroupDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "cameraIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "userIds": {
+            "description": "Assigned USER ids (included for MANAGER and SUPERADMIN)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "cameraIds",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "CreateCameraGroupDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "cameraIds": {
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "userIds": {
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "UpdateCameraGroupDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          }
+        }
+      },
+      "SetGroupCamerasDto": {
+        "type": "object",
+        "properties": {
+          "cameraIds": {
+            "uniqueItems": true,
+            "description": "Complete list of camera ids in this group. Cameras currently in another group are automatically moved.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "cameraIds"
+        ]
+      },
+      "SetGroupUsersDto": {
+        "type": "object",
+        "properties": {
+          "userIds": {
+            "uniqueItems": true,
+            "description": "Complete list of USER ids granted visibility of this group.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "userIds"
+        ]
+      },
+      "UpsertBookmarkDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500,
+            "description": "Optional personal note for this bookmarked event. Pass null or empty string to clear."
+          }
+        }
+      },
+      "EventBookmarkDto": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "UTC ISO timestamp when bookmarked"
+          }
+        },
+        "required": [
+          "eventId",
+          "note",
+          "createdAt"
+        ]
+      },
+      "BookmarkRowDto": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/EventRowDto"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "bookmarkedAt": {
+            "type": "string",
+            "description": "UTC ISO timestamp when bookmarked"
+          }
+        },
+        "required": [
+          "event",
+          "note",
+          "bookmarkedAt"
+        ]
+      },
+      "BookmarkPageDto": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookmarkRowDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "rows",
+          "nextCursor"
         ]
       },
       "EvidenceDto": {
@@ -9075,7 +10737,7 @@
   },
   "security": [
     {
-      "zoo_session": []
+      "mv_session": []
     },
     {
       "bearer": []

@@ -55,7 +55,7 @@ export interface IntervalCloseMessage {
   time: Time2;
   sessionId: string;
   kind: string;
-  endReason: "ended" | "engine_stop" | "config_change";
+  endReason: "ended" | "engine_stop" | "config_change" | "scheduled_off";
   /**
    * merged into the data of the open message
    */
@@ -574,6 +574,16 @@ export declare namespace system {
     path: string;
     usedPercent: number;
     freeBytes: number;
+  }
+  /**
+   * This interface was referenced by `SystemEvents`'s JSON-Schema
+   * via the `definition` "license_expiring".
+   */
+  export interface LicenseExpiring {
+    licenseId: string;
+    status: "ACTIVE" | "GRACE";
+    expiresAt: string;
+    daysRemaining: number;
   }
 
   export interface SystemIntervals {
